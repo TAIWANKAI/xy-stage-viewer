@@ -28,6 +28,21 @@ table{border-collapse:collapse;width:100%;font-size:14px}td,th{border-bottom:1px
 .ro{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:12px}.ro div{background:var(--bg);border-radius:8px;padding:6px 8px}.ro span{display:block;font-size:11px;color:var(--mute)}.ro b{font-variant-numeric:tabular-nums;font-size:15px}
 .pn{margin:8px 0 0;font-size:12px;color:var(--mute)}#pnote{color:#e0a020}
 #chart{display:block;width:100%;max-width:100%;margin-top:8px;background:var(--bg);border-radius:8px}
+html,body{overflow-x:clip}
+/* 手機：3D 畫面固定在上方，往下操作運動設定時平台一直看得到 */
+@media (max-width:760px){
+header{padding:10px 12px 2px}h1{font-size:17px}header p{font-size:12px}
+main{padding:4px 8px 40px}
+.stage{position:sticky;top:0;z-index:5;height:42vh;height:42svh;min-height:240px;border-radius:0 0 12px 12px;box-shadow:0 6px 14px rgba(0,0,0,.35)}
+.hint{font-size:10px}
+.row{flex-wrap:nowrap;overflow-x:auto;gap:6px;margin-top:8px;padding-bottom:2px;scrollbar-width:none;-webkit-overflow-scrolling:touch}.row::-webkit-scrollbar{display:none}
+.chip{flex:0 0 auto;padding:5px 11px;font-size:13px}
+.card{padding:10px 10px;margin-top:8px}
+.mgrid{gap:4px 8px;margin-top:4px;grid-template-columns:minmax(78px,auto) minmax(0,1fr) 58px}
+.mgrid label{font-size:13px}.mgrid small{font-size:10px}.mgrid input[type=number]{width:58px;padding:4px 6px;font-size:14px}
+.btns{margin-top:8px}.b{padding:10px 6px}
+.ro{margin-top:8px;gap:4px}.ro div{padding:4px 6px}.ro b{font-size:14px}
+}
 </style></head><body>
 <header>
 <h1>XY 平台整機 3D 模型</h1>
@@ -249,14 +264,14 @@ const xf=(m,p)=>{const x=p[0],y=p[1],z=p[2],w=m[3]*x+m[7]*y+m[11]*z+m[15];return
 /* camera + views */
 const VIEWS={iso:['立體',[0,560,0],-.62,.38,3300],front:['正面',[0,560,0],0,.06,3100],side:['側面',[0,560,0],-Math.PI/2,.06,3100],top:['上視',[0,1000,0],0,1.52,2500],stage:['平台特寫',[0,1000,0],-.5,.62,1900],panel:['電盤特寫',[0,330,40],-.3,.1,1500],conn:['接線座 / 走線',[-330,640,420],-.75,.22,1900]};
 const cam={t:[0,560,0],yaw:-.62,pit:.38,d:3300};let goal=null;
-const fitK=()=>{const a=W/H;return a<1.25?Math.min(2.4,1.25/a*.6):1};function setView(k){const v=VIEWS[k];goal={t:v[1].slice(),yaw:v[2],pit:v[3],d:v[4]*fitK()};document.querySelectorAll('#views .chip').forEach(c=>c.classList.toggle('on',c.dataset.k===k));if(k==='panel'){}}
+const fitK=()=>{const a=W/H;return Math.min(2.4,Math.max(1,.75/a))};function setView(k){const v=VIEWS[k];goal={t:v[1].slice(),yaw:v[2],pit:v[3],d:v[4]*fitK()};document.querySelectorAll('#views .chip').forEach(c=>c.classList.toggle('on',c.dataset.k===k));if(k==='panel'){}}
 const eye=()=>[cam.t[0]+cam.d*Math.cos(cam.pit)*Math.sin(cam.yaw),cam.t[1]+cam.d*Math.sin(cam.pit),cam.t[2]+cam.d*Math.cos(cam.pit)*Math.cos(cam.yaw)];
 let VPm=null,W=1,H=1,DPR=1;
 const pos={x:0,y:0};let anim=false,t0=performance.now();
 const off=g=>g==='x'?[pos.x,0,-pos.y]:g==='y'?[0,0,-pos.y]:[0,0,0];
 let sel=null,selM=null;
 function resize(){DPR=Math.min(2,window.devicePixelRatio||1);W=cv.clientWidth;H=cv.clientHeight;cv.width=ov.width=W*DPR;cv.height=ov.height=H*DPR}
-window.addEventListener('resize',resize);resize();
+window.addEventListener('resize',resize);if(window.ResizeObserver)new ResizeObserver(resize).observe(cv);resize();
 const LBL=[['XY 平台',[0,GY+140,0],'stage'],['花崗岩',[GW/2-60,GY-60,GD/2],'granite'],['鋼架',[-LEG_X,520,LEG_Z],'frame'],['電盤',[0,SHELF+240,0],'panel'],['腳輪',[LEG_X,40,LEG_Z],'frame'],['前蓋板',[-300,TOP+100,GD/2+10],'cover'],['平台接線座',[-470,GY+130,445],'stage'],['動力線 / 編碼器線',[-250,330,GD/2+90],'panel']];
 function draw(now){
   if(goal){const k=.16;cam.t=cam.t.map((v,i)=>v+(goal.t[i]-v)*k);let dy=goal.yaw-cam.yaw;cam.yaw+=dy*k;cam.pit+=(goal.pit-cam.pit)*k;cam.d+=(goal.d-cam.d)*k;if(Math.abs(dy)<1e-3&&Math.abs(goal.d-cam.d)<1)goal=null}
