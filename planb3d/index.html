@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>PlanB 3D 配盤圖</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f2f3f5,#14171b);--card:light-dark(#fff,#1e2227);--ink:light-dark(#1b1f24,#e7eaee);--mute:light-dark(#5d6670,#9aa4ae);--line:light-dark(#d9dde2,#343a41);--acc:light-dark(#1f6fd1,#4d95ec);--sel:#f2b705}
+*{box-sizing:border-box}
+body{margin:0;font:15px/1.55 system-ui,-apple-system,"Segoe UI","PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif;background:var(--bg);color:var(--ink);-webkit-text-size-adjust:100%}
+header{padding:14px 16px 10px;max-width:1180px;margin:auto}
+h1{font-size:20px;margin:0 0 4px;line-height:1.3;text-wrap:balance}
+header p{margin:0;color:var(--mute);font-size:13px}
+main{max-width:1180px;margin:auto;padding:0 12px 28px}
+.stage{position:relative;background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+canvas{display:block;width:100%;height:min(66vh,620px);touch-action:none;cursor:grab;-webkit-user-select:none;user-select:none}
+canvas:active{cursor:grabbing}
+.hint{position:absolute;left:8px;bottom:8px;font-size:11px;color:var(--mute);pointer-events:none;background:color-mix(in srgb,var(--card) 82%,transparent);padding:2px 7px;border-radius:6px}
+.bar{display:flex;gap:6px;overflow-x:auto;padding:10px 0;scrollbar-width:none}
+.bar::-webkit-scrollbar{display:none}
+.bar button{flex:none;font:inherit;font-size:14px;padding:8px 14px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--ink);min-height:40px;cursor:pointer}
+.bar button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#fff}
+.info{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;min-height:70px}
+.info b{font-size:16px}
+.info .m{color:var(--acc);font-size:13px;margin:2px 0}
+.info .d{font-size:14px}
+h2{font-size:16px;margin:18px 0 8px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips button{font:inherit;font-size:13px;padding:7px 10px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);display:flex;align-items:center;gap:6px;cursor:pointer;min-height:36px}
+.chips i{width:11px;height:11px;border-radius:3px;display:inline-block;border:1px solid rgba(0,0,0,.25)}
+.chips button[aria-pressed=true]{outline:2px solid var(--sel);outline-offset:-1px}
+table{width:100%;border-collapse:collapse;background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden;font-size:13px}
+td,th{padding:7px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+tr:last-child td{border-bottom:0}
+th{color:var(--mute);font-weight:600;white-space:nowrap}
+.note{font-size:12px;color:var(--mute);margin-top:12px}
+a{color:var(--acc)}
+@media(min-width:960px){.grid{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:16px;align-items:start}canvas{height:660px}.side .bar{flex-wrap:wrap;padding-top:0}}
+</style>
+</head>
+<body>
+<header>
+<h1>PlanB 3D 配盤圖（背板 400 × 544 mm）</h1>
+<p>XY-PB-001 Rev A · 依 PlanB 2D 配置 1:1 建模，外形依型錄尺寸簡化，顏色僅供辨識。<a href="../planb/">回到 PlanB 電路圖</a> · <a href="../wiring/">配線圖</a></p>
+</header>
+<main>
+<div class="grid">
+<div class="stage"><canvas id="cv" aria-label="PlanB 電盤 3D 檢視，可拖曳旋轉"></canvas><div class="hint">單指拖曳旋轉 · 雙指縮放 / 平移 · 點元件看說明</div></div>
+<div class="side">
+<div class="bar" id="views">
+<button data-v="iso" aria-pressed="true">立體</button><button data-v="front" aria-pressed="false">正面</button><button data-v="side" aria-pressed="false">側面</button><button data-v="top" aria-pressed="false">俯視</button><button data-v="etel" aria-pressed="false">ETEL 特寫</button><button id="lblBtn" aria-pressed="true">標籤</button>
+</div>
+<div class="info" id="info"><b>點選元件</b><div class="d">在 3D 圖上點元件，或從下方清單選擇，會顯示型號、尺寸與說明。</div></div>
+<h2>元件清單</h2>
+<div class="chips" id="chips"></div>
+</div>
+</div>
+<h2>主要尺寸</h2>
+<table><tbody>
+<tr><th>背板</th><td>400 W × 544 H × 2 mm，四角 4 × Ø10 固定孔，直立安裝</td></tr>
+<tr><th>元件區</th><td>300 × 444 mm，四周留白 50 mm</td></tr>
+<tr><th>把手</th><td>上下各 1 支 U 型把手（孔距 120、高 42 mm、M6）；下把手偏右，避開 ETEL 進風</td></tr>
+<tr><th>安裝深度</th><td>≥ 300 mm（ETEL 217 mm + 接頭與電纜彎曲）</td></tr>
+<tr><th>上排</th><td>X0、Q1、KM1、PS1、F1/F2、X1、X2（TS35 導軌，最深 PS1 約 123 mm）</td></tr>
+<tr><th>下排</th><td>PS300、CTRL-X、CTRL-Y（各 49.5 × 132 × 217 mm，下方冷卻單元），右側 X10 / X20、PE 匯流排、屏蔽夾條</td></tr>
+<tr><th>通風</th><td>ETEL 上方留 100 mm 到線槽；背板下緣只剩 50 mm，電盤下方 100 mm 內不可擋住（ETEL 由下往上進風）</td></tr>
+</tbody></table>
+<p class="note">機台 EMO 盒（S0 EMO + S1 RESET）裝在機台上，不在背板上，經 X2 端子連接。線材與線槽內配線未繪出。</p>
+</main>
+<script>
+{
+const $=id=>document.getElementById(id);
+const PH=650;
+const boxes=[];
+const bx=(id,x0,y0,z0,x1,y1,z1,c)=>{const b={id,mn:[x0,y0,z0],mx:[x1,y1,z1],c,dec:[]};boxes.push(b);return b};
+const Lb=(id,lx,ly,w,h,z0,d,c)=>bx(id,lx,PH-ly-h,z0,lx+w,PH-ly,z0+d,c);
+/* decals: flat polygons drawn on one face (0 +x,1 -x,2 +y,3 -y,4 +z,5 -z) */
+const dF=(b,x0,y0,x1,y1,c)=>{const z=b.mx[2];b.dec.push({f:4,c,p:[[x0,y0,z],[x1,y0,z],[x1,y1,z],[x0,y1,z]]})};
+const dFc=(b,cx,cy,r,c,n=12)=>{const z=b.mx[2],p=[];for(let i=0;i<n;i++){const a=i/n*Math.PI*2;p.push([cx+r*Math.cos(a),cy+r*Math.sin(a),z])}b.dec.push({f:4,c,p})};
+const dT=(b,x0,z0,x1,z1,c)=>{const y=b.mx[1];b.dec.push({f:2,c,p:[[x0,y,z0],[x1,y,z0],[x1,y,z1],[x0,y,z1]]})};
+const dB=(b,x0,z0,x1,z1,c)=>{const y=b.mn[1];b.dec.push({f:3,c,p:[[x0,y,z0],[x1,y,z0],[x1,y,z1],[x0,y,z1]]})};
+const dX=(b,s,y0,z0,y1,z1,c)=>{const x=s>0?b.mx[0]:b.mn[0];b.dec.push({f:s>0?0:1,c,p:[[x,y0,z0],[x,y1,z0],[x,y1,z1],[x,y0,z1]]})};
+
+const COL={plate:'#c3c7cc',rail:'#b1b6bc',duct:'#8c939a',term:'#bfc4ca',blue:'#2f6fd1',pe:'#55a02a',white:'#eceef0',km:'#d5d8db',psu:'#c1c5c9',alu:'#a3abb4',etel:'#2b2f34',cool:'#2a2d31',green:'#2f8f55',brass:'#c99b48',dark:'#2a2e33',hole:'#3a3f45',steel:'#cdd1d5',hdl:'#2b2e33'};
+
+/* ---------- model (mm; x right, y up, z out of plate) ---------- */
+const plate=bx('PLATE',50,56,0,450,600,2,COL.plate);
+[[70,76],[430,76],[70,580],[430,580]].forEach(([x,y])=>dFc(plate,x,y,5,COL.hole,16));
+/* handles: 120 mm hole pitch, 42 mm high; bottom one offset right to keep clear of the ETEL cooling intake */
+const handle=(cx,cy)=>{[cx-60,cx+60].forEach(x=>{const ft=bx('HDL',x-8,cy-8,2,x+8,cy+8,34,COL.hdl);dX(ft,1,cy-6,6,cy+6,30,'#3a3e44');dX(ft,-1,cy-6,6,cy+6,30,'#3a3e44')});const g=bx('HDL',cx-68,cy-6,34,cx+68,cy+6,44,COL.hdl);dFc(g,cx-60,cy,3.2,'#0e1012',10);dFc(g,cx+60,cy,3.2,'#0e1012',10);dT(g,cx-52,36,cx+52,42,'#474c53')};
+handle(250,575);handle(330,81);
+const rail=(x0,x1,lyc)=>{const yc=PH-lyc,b=bx('RAIL',x0,yc-17.5,2,x1,yc+17.5,9.5,COL.rail);for(let x=x0+12;x<x1-10;x+=25)dF(b,x-7.5,yc-2.6,x+7.5,yc+2.6,'#7b8188');};
+rail(100,400,163);rail(296,400,420);
+{const b=Lb('DUCT',100,235,300,40,2,60,COL.duct),y0=b.mn[1],y1=b.mx[1];
+for(let x=106;x<396;x+=12.5){dT(b,x,14,x+4.5,62,'#5d646b');dB(b,x,14,x+4.5,62,'#5d646b');dF(b,x,y1-3,x+4.5,y1,'#5d646b');dF(b,x,y0,x+4.5,y0+3,'#5d646b')}
+dF(b,101,y0+4,399,y1-4,'#98a0a7');}
+{const b=Lb('DUCT',262,277,26,267,2,60,COL.duct),y0=b.mn[1],y1=b.mx[1];
+for(let y=y0+6;y<y1-4;y+=12.5){dX(b,1,y,14,y+4.5,62,'#5d646b');dX(b,-1,y,14,y+4.5,62,'#5d646b');dF(b,262,y,265,y+4.5,'#5d646b');dF(b,285,y,288,y+4.5,'#5d646b')}
+dF(b,266,y0+1,284,y1-1,'#98a0a7');}
+const strip=(id,lx,ly,w,h,cols,d=45)=>{const bw=w/cols.length,y0=PH-ly-h,y1=PH-ly;cols.forEach((c,i)=>{const x0=lx+i*bw,b=bx(id,x0,y0,9.5,x0+bw-0.5,y1,9.5+d,c),cx=x0+bw/2-0.25;
+dFc(b,cx,y1-9,Math.min(1.9,bw/3),'#2b2f34',10);dFc(b,cx,y0+9,Math.min(1.9,bw/3),'#2b2f34',10);dF(b,x0+0.8,y0+h/2-6,x0+bw-1.3,y0+h/2+6,'#f4f5f6');if(c===COL.pe)dF(b,x0+0.8,y0+h/2+8,x0+bw-1.3,y0+h/2+11,'#e8d22a')})};
+const t=COL.term,bl=COL.blue,pe=COL.pe;
+strip('X0',100,133,26,60,[t,bl,pe,pe]);
+strip('X1',318,133,40,60,[t,t,t,t,bl,bl,bl,bl]);
+strip('X2',364,133,36,60,[t,t,t,t,t,t,pe]);
+strip('X10',296,390,46,60,[t,t,t,t,t,t,t,t,pe]);
+strip('X20',348,390,46,60,[t,t,t,t,t,t,t,t,pe]);
+/* Q1 breaker */
+{const x0=132,x1=168,y0=442,y1=532,b=bx('Q1',x0,y0,9.5,x1,y1,54.5,COL.white);
+[x0+9,x1-9].forEach(x=>{dFc(b,x,y1-9,3,'#40454b');dFc(b,x,y0+9,3,'#40454b')});
+const m=bx('Q1',x0,y0+22,54.5,x1,y1-22,77,COL.white);dF(m,x0+4,y0+25,x1-4,y0+30,'#1f6fd1');dF(m,x0+5,y1-30,x1-5,y1-26,'#9aa0a6');
+bx('Q1',x0+11,489,77,x1-11,503,89,COL.dark);}
+/* KM1 contactor */
+{const x0=174,x1=219,y0=444.5,y1=529.5,b=bx('KM1',x0,y0,9.5,x1,y1,55,COL.km);
+[x0+8,(x0+x1)/2,x1-8].forEach(x=>{dFc(b,x,y1-7,2.6,'#40454b');dFc(b,x,y0+7,2.6,'#40454b')});
+const f=bx('KM1',x0+3,y0+16,55,x1-3,y1-16,95.5,'#e7e9eb');dF(f,x0+14,480,x1-14,494,'#3a3f45');dF(f,x0+8,y1-24,x1-8,y1-19,'#2b5fb3');}
+/* PS1 WDR-240-24 */
+{const x0=225,x1=288,y0=425,y1=550.2,b=bx('PS1',x0,y0,9.5,x1,y1,123,COL.psu);
+dF(b,x0+4,y1-14,x1-4,y1-3,'#2f3439');for(let i=0;i<6;i++)dFc(b,x0+9+i*9,y1-8.5,2,'#a3a9af',8);
+dF(b,x0+4,y0+3,x1-4,y0+14,'#2f3439');for(let i=0;i<6;i++)dFc(b,x0+9+i*9,y0+8.5,2,'#a3a9af',8);
+dF(b,x0+6,y0+40,x1-6,y0+82,'#eceef0');dF(b,x0+6,y0+74,x1-6,y0+82,'#1f6fd1');dFc(b,x1-10,y1-22,1.8,'#39d36f',8);
+for(let z=25;z<115;z+=7){dX(b,1,y0+20,z,y1-20,z+3,'#979da3');dX(b,-1,y0+20,z,y1-20,z+3,'#979da3');dT(b,x0+6,z,x1-6,z+3,'#979da3')}}
+/* F1 / F2 fuse terminals */
+[294,303.2].forEach(x=>{const b=bx('F',x,452,9.5,x+8.6,522,64.5,COL.term);dF(b,x+0.8,468,x+7.8,506,'#24272b');dFc(b,x+4.3,513,1.8,'#2b2f34');dFc(b,x+4.3,461,1.8,'#2b2f34')});
+/* ETEL modules */
+const etel=(id,x0,psu)=>{const x1=x0+49.5,y0=143,y1=275,cx=(x0+x1)/2;
+const body=bx(id,x0,y0,2,x1,y1,212,COL.alu);
+for(let z=16;z<206;z+=11){dX(body,1,y0+5,z,y1-5,z+3.5,'#8b949e');dX(body,-1,y0+5,z,y1-5,z+3.5,'#8b949e')}
+for(let z=24;z<172;z+=7)dT(body,x0+6,z,x1-6,z+3,'#69727c');
+const fp=bx(id,x0,y0,212,x1,y1,217,COL.etel);
+const tt=bx(id,x0+5,y1,178,x1-5,y1+9,210,COL.green);for(let x=x0+8;x<x1-9;x+=6)dT(tt,x,200,x+3.5,206,'#f08a24');
+const Z0=217,Z1=223;
+if(!psu){
+[[y1-24,y1-10],[y1-42,y1-28]].forEach(([a,b])=>{const r=bx(id,cx-8,a,Z0,cx+8,b,Z1,COL.steel);dF(r,cx-6,a+2,cx+6,b-4,'#16191c')});
+[[x0+6,x0+19],[x1-19,x1-6]].forEach(([a,b])=>[[y1-80,y1-50],[y1-114,y1-84]].forEach(([c,d])=>{const s=bx(id,a,c,Z0,b,d,Z1,COL.steel);dF(s,a+2.5,c+3,b-2.5,d-3,'#1d2024')}));
+dFc(fp,x0+7,y1-6,1.6,'#39d36f',8);dFc(fp,x0+12,y1-6,1.6,'#f2b705',8);
+}else{
+[[y1-28,y1-12],[y1-60,y1-36],[y1-92,y1-68]].forEach(([a,b])=>{const g=bx(id,x0+6,a,Z0,x1-6,b,Z1+3,COL.green);for(let x=x0+10;x<x1-10;x+=8)dF(g,x,a+3,x+4,b-3,'#1c5e37')});
+dFc(fp,x0+8,y1-6,1.6,'#39d36f',8);dFc(fp,x0+13,y1-6,1.6,'#39d36f',8);
+}
+const pl=bx(id,x0+6,y0+4,Z0,x1-6,y0+16,Z1+2,COL.green);for(let x=x0+9;x<x1-9;x+=6)dF(pl,x,y0+7,x+3,y0+13,'#1c5e37');
+const cu=bx('CU',x0,106,2,x1,143,200,COL.cool);for(let y=110;y<140;y+=5)dF(cu,x0+5,y,x1-5,y+2.2,'#4b5057');for(let z=20;z<190;z+=9)dB(cu,x0+6,z,x1-6,z+4,'#16181b');};
+etel('PSU',100,true);etel('CX',152,false);etel('CY',204,false);
+/* PE bar */
+{const b=bx('PEB',296,160,12,356,172,22,COL.brass);for(let x=302;x<352;x+=7)dFc(b,x,166,2,'#6b5326',8);
+bx('PEB',300,160,2,310,172,12,'#b8362b');bx('PEB',342,160,2,352,172,12,'#b8362b');}
+/* shield clamp bar */
+{bx('SHD',296,118,2,400,128,10,COL.steel);[304,328,352,376].forEach(x=>{const c=bx('SHD',x,113,10,x+14,133,22,'#e0e3e6');dF(c,x+3,121,x+11,125,'#555b61')});}
+
+boxes.forEach(b=>{const[a0,a1,a2]=b.mn,[b0,b1,b2]=b.mx;b.V=[0,1,2,3,4,5,6,7].map(i=>[i&1?b0:a0,i&2?b1:a1,i&4?b2:a2]);b.c3=hex(b.c);b.dec.forEach(d=>d.c3=hex(d.c));b.ctr=[(a0+b0)/2,(a1+b1)/2,(a2+b2)/2]});
+function hex(h){const n=parseInt(h.slice(1),16);return[n>>16,n>>8&255,n&255]}
+
+const INFO={
+PLATE:['背板','400 × 544 × 2 mm 鍍鋅鋼板','四周留白 50 mm，四角 4 × Ø10 固定孔（距邊 20 mm），必須直立安裝（ETEL 冷卻方向由下往上）。'],
+HDL:['把手 × 2','鋁合金 U 型把手，孔距 120 mm、高 42 mm、M6 螺絲（例：Misumi / Elesa 同級品）','上下留白各裝一支，搬運或掛上機台時兩手拿。上把手置中；下把手往右偏 80 mm，避開 ETEL 冷卻單元下方的進風。握把下方淨空約 32 mm，戴手套也能伸進去。M6 從背板背面鎖入，或用壓鉚螺柱。'],
+RAIL:['TS35 導軌','35 × 7.5 mm','上排 300 mm 長（X0–X2），右下 104 mm 長（X10 / X20）。'],
+DUCT:['線槽','40 W × 60 H mm 開槽式','水平一條在上下排之間；垂直一條分隔 ETEL 模組與右側端子。'],
+X0:['X0 進線端子','L（灰）/ N（藍）/ PE（黃綠）','市電 220VAC 單相進線 → Q1。'],
+Q1:['Q1 Breaker','2P C13A 10 kA（Carlo Gavazzi GMB632PC13）','36 × 90 × 約 80 mm。唯一的斷路器，同時保護 PS1 與 PS300。'],
+KM1:['KM1 接觸器','Schneider LC1D18BL（24VDC 低功耗線圈）','45 × 85 × 86 mm。PS300 的 ERC 直接驅動線圈；EMO 或 PS300 異常時切斷 PS300 的 L / N，RESET 才再吸合。'],
+PS1:['PS1 24V 電源','Mean Well WDR-240-24','63 × 125.2 × 113.5 mm，24V 10A。供 ETEL 邏輯、編碼器與 EMO / DIN1。'],
+F:['F1 / F2 保險絲端子','F1 6.3A 慢熔 · F2 2A','F1：PS1 → PS300 P00 → 24V 菊鏈；F2：EMO 盒 → DIN1。'],
+X1:['X1 24V 分配端子','+24V × 4（灰）· 0V × 4（藍）','0V 在此單點接 PE。'],
+X2:['X2 EMO 盒端子','1–2 S0 11-12 · 3–4 S1 RESET · 5–6 S0 21-22 · 7 PE','接機台上的 EMO 盒（EMO + RESET）。'],
+PSU:['ACCURET PS300','EA-S0M-300-10/40A','49.5 × 132 × 217 mm（含冷卻單元總高 169）。P01 AC 輸入、P00 24V + ERC、P104 DC Bus 326V；P02 煞車電阻不接。'],
+CX:['CTRL-X','EA-P2M-300-07/15A','49.5 × 132 × 217 mm。Axis 1 驅動 X1 ∥ X2，X10 接編碼器 X 通道，X103 裝 STO bypass 插頭。'],
+CY:['CTRL-Y','EA-P2M-300-07/15A','49.5 × 132 × 217 mm。Axis 1 驅動 Y1 ∥ Y2，X10 接編碼器 Y 通道，X103 裝 STO bypass 插頭。'],
+CU:['ETEL 冷卻單元','每台模組下方各一，高 37 mm','由下往上吹風；模組上方留 100 mm 到線槽。背板下緣只剩 50 mm，進風要靠機台內電盤下方的空間：電盤下方 100 mm 內不要放東西擋住。'],
+X10:['X10 X 軸馬達分岔端子','PH1–PH3 各 1 進 2 出 + PE','CTRL-X X12 → X1、X2 兩顆馬達，兩路動力線等長。'],
+X20:['X20 Y 軸馬達分岔端子','PH1–PH3 各 1 進 2 出 + PE','CTRL-Y X12 → Y1、Y2 兩顆馬達，兩路動力線等長。'],
+PEB:['PE 匯流排','黃銅 60 mm，紅色絕緣支柱','所有 PE 匯集後接背板，主 PE 線 6 mm²。'],
+SHD:['屏蔽夾條','EMC 夾具 × 4','馬達與編碼器電纜的屏蔽層在出口 360° 夾到背板。']};
+const LBL={Q1:'Q1',KM1:'KM1',PS1:'PS1',F:'F1/F2',X0:'X0',X1:'X1',X2:'X2',PSU:'PS300',CX:'CTRL-X',CY:'CTRL-Y',X10:'X10',X20:'X20',PEB:'PE',SHD:'屏蔽夾',CU:'冷卻單元',DUCT:'線槽',HDL:'把手'};
+const LORD=['HDL','PSU','CX','CY','Q1','KM1','PS1','X10','X20','X1','X2','X0','F','PEB','SHD','CU','DUCT'];
+const anc={};
+Object.keys(LBL).forEach(id=>{const bs=boxes.filter(b=>b.id===id),use=id==='DUCT'?[bs[0]]:id==='HDL'?bs.slice(0,3):bs;const mn=[0,1,2].map(k=>Math.min(...use.map(b=>b.mn[k]))),mx=[0,1,2].map(k=>Math.max(...use.map(b=>b.mx[k])));
+anc[id]=[(mn[0]+mx[0])/2,(mn[1]+mx[1])/2,mx[2]+(id==='PSU'||id==='CX'||id==='CY'?10:2)];if(id==='CU')anc[id][1]=mn[1]+6;});
+const SWC={Q1:COL.white,KM1:COL.km,PS1:COL.psu,F:'#24272b',X0:COL.term,X1:COL.blue,X2:COL.term,PSU:COL.etel,CX:COL.etel,CY:COL.etel,CU:COL.cool,X10:COL.term,X20:COL.term,PEB:COL.brass,SHD:COL.steel,DUCT:COL.duct,RAIL:COL.rail,PLATE:COL.plate,HDL:COL.hdl};
+const CHIPS=['Q1','KM1','PS1','F','X0','X1','X2','PSU','CX','CY','CU','X10','X20','PEB','SHD','HDL','DUCT','RAIL','PLATE'];
+
+/* ---------- camera & renderer ---------- */
+const cv=$('cv'),ctx=cv.getContext('2d');
+let W=0,H=0,DPR=1,need=false,curId=null,showLbl=true,hits=[],lrects=[];
+const HOME={tx:238,ty:330,tz:70};
+const VIEWS={iso:{yaw:.6,pitch:.3,dist:1180,...HOME},front:{yaw:0,pitch:0,dist:1150,...HOME},side:{yaw:1.42,pitch:.06,dist:1100,...HOME},top:{yaw:.12,pitch:1.32,dist:1100,...HOME},etel:{yaw:.5,pitch:.22,dist:620,tx:180,ty:215,tz:120}};
+const hv=location.hash.slice(1),cam={...(VIEWS[hv]||VIEWS.iso)};
+let C,R,U,F,f;
+const sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],nrm=a=>{const l=Math.hypot(...a);return a.map(v=>v/l)};
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const LIGHT=nrm([-.35,.6,.72]),FN=[[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]],FI=[[1,3,7,5],[0,4,6,2],[2,6,7,3],[0,1,5,4],[4,5,7,6],[0,2,3,1]];
+const FL=FN.map(n=>.6+.4*Math.max(0,dot(n,LIGHT)));
+const dark=matchMedia('(prefers-color-scheme: dark)');
+function setup(){const cp=Math.cos(cam.pitch),sp=Math.sin(cam.pitch),dir=[cp*Math.sin(cam.yaw),sp,cp*Math.cos(cam.yaw)];
+C=[cam.tx+dir[0]*cam.dist,cam.ty+dir[1]*cam.dist,cam.tz+dir[2]*cam.dist];F=dir.map(v=>-v);R=nrm(cross(F,[0,1,0]));U=cross(R,F);f=Math.min(W*2.3,H*1.6)}
+const proj=p=>{const d=sub(p,C),z=Math.max(1,dot(d,F));return[W/2+dot(d,R)*f/z,H/2-dot(d,U)*f/z,z]};
+const vis=(b,k)=>[C[0]>b.mx[0],C[0]<b.mn[0],C[1]>b.mx[1],C[1]<b.mn[1],C[2]>b.mx[2],C[2]<b.mn[2]][k];
+function before(A,B){for(let k=0;k<3;k++){if(A.mx[k]<=B.mn[k]+.01)return C[k]>=A.mx[k];if(B.mx[k]<=A.mn[k]+.01)return!(C[k]>=B.mx[k])}return A.dd>B.dd}
+function col(c3,k,sel){let[r,g,b]=c3;const l=FL[k];r*=l;g*=l;b*=l;if(sel){r=r*.62+255*.38;g=g*.62+200*.38;b=b*.62+40*.38}return`rgb(${r|0},${g|0},${b|0})`}
+function poly(pts){ctx.beginPath();pts.forEach((p,j)=>j?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1]));ctx.closePath()}
+function draw(){need=false;if(!W)return;setup();ctx.setTransform(DPR,0,0,DPR,0,0);
+const dk=dark.matches,g=ctx.createLinearGradient(0,0,0,H);g.addColorStop(0,dk?'#252a30':'#f7f8fa');g.addColorStop(1,dk?'#181b1f':'#e3e6ea');ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+const n=boxes.length;
+for(const b of boxes){b.P=b.V.map(proj);let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;for(const p of b.P){if(p[0]<x0)x0=p[0];if(p[0]>x1)x1=p[0];if(p[1]<y0)y0=p[1];if(p[1]>y1)y1=p[1]}b.sb=[x0,y0,x1,y1];const d=sub(b.ctr,C);b.dd=dot(d,d)}
+const adj=boxes.map(()=>[]),indeg=new Int32Array(n);
+for(let i=0;i<n;i++){const a=boxes[i].sb;for(let j=i+1;j<n;j++){const c=boxes[j].sb;if(a[0]>=c[2]||c[0]>=a[2]||a[1]>=c[3]||c[1]>=a[3])continue;if(before(boxes[i],boxes[j])){adj[i].push(j);indeg[j]++}else{adj[j].push(i);indeg[i]++}}}
+const done=new Uint8Array(n),order=[];
+for(let c=0;c<n;c++){let best=-1;for(let i=0;i<n;i++)if(!done[i]&&indeg[i]===0&&(best<0||boxes[i].dd>boxes[best].dd))best=i;
+if(best<0)for(let i=0;i<n;i++)if(!done[i]&&(best<0||boxes[i].dd>boxes[best].dd))best=i;done[best]=1;order.push(best);for(const j of adj[best])indeg[j]--}
+hits=[];ctx.lineJoin='round';
+for(const i of order){const b=boxes[i],sel=curId&&b.id===curId&&b.id!=='PLATE';
+for(let k=0;k<6;k++){if(!vis(b,k))continue;const pts=FI[k].map(v=>b.P[v]);poly(pts);ctx.fillStyle=col(b.c3,k,sel);ctx.fill();
+ctx.strokeStyle=sel?'#c98f00':'rgba(0,0,0,.38)';ctx.lineWidth=sel?1.3:.6;ctx.stroke();hits.push([b.id,pts]);
+for(const d of b.dec)if(d.f===k){poly(d.p.map(proj));ctx.fillStyle=col(d.c3,k,sel);ctx.fill()}}}
+lrects=[];
+if(showLbl){ctx.font='600 12px system-ui,-apple-system,"Segoe UI","PingFang TC","Microsoft JhengHei",sans-serif';ctx.textBaseline='middle';ctx.textAlign='center';
+const ids=curId&&LBL[curId]?[curId,...LORD.filter(x=>x!==curId)]:LORD;
+for(const id of ids){const p=proj(anc[id]),tx=LBL[id],w=ctx.measureText(tx).width+12,h=20,x=p[0]-w/2,y=p[1]-h/2;
+if(x<2||y<2||x+w>W-2||y+h>H-2)continue;if(lrects.some(r=>x<r[2]+2&&x+w>r[0]-2&&y<r[3]+2&&y+h>r[1]-2))continue;lrects.push([x,y,x+w,y+h,id]);
+ctx.beginPath();ctx.roundRect(x,y,w,h,6);ctx.fillStyle=id===curId?'#f2b705':'rgba(22,26,31,.8)';ctx.fill();ctx.fillStyle=id===curId?'#1b1f24':'#fff';ctx.fillText(tx,p[0],p[1]+.5)}}}
+const req=()=>{if(!need){need=true;requestAnimationFrame(draw)}};
+function resize(){const r=cv.getBoundingClientRect();DPR=Math.min(devicePixelRatio||1,2.5);W=r.width;H=r.height;cv.width=Math.round(W*DPR);cv.height=Math.round(H*DPR);draw()}
+new ResizeObserver(resize).observe(cv);dark.addEventListener('change',req);
+
+/* ---------- interaction ---------- */
+const ptr=new Map();let tap=null,animId=0;
+function pan(dx,dy){const s=cam.dist/f;['tx','ty','tz'].forEach((k,i)=>cam[k]+=(-R[i]*dx+U[i]*dy)*s);cam.tx=clamp(cam.tx,-100,600);cam.ty=clamp(cam.ty,-100,750);cam.tz=clamp(cam.tz,-100,400)}
+function setView(v){document.querySelectorAll('#views [data-v]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===v))}
+cv.addEventListener('pointerdown',e=>{try{cv.setPointerCapture(e.pointerId)}catch(_){}ptr.set(e.pointerId,[e.clientX,e.clientY]);animId++;tap=ptr.size===1?{x:e.clientX,y:e.clientY,t:performance.now(),m:false}:null});
+cv.addEventListener('pointermove',e=>{const prev=ptr.get(e.pointerId);if(!prev)return;const dx=e.clientX-prev[0],dy=e.clientY-prev[1];
+if(ptr.size===1){if(e.buttons&6||e.shiftKey)pan(dx,dy);else{cam.yaw=clamp(cam.yaw-dx*.008,-1.48,1.48);cam.pitch=clamp(cam.pitch+dy*.008,-1.3,1.4)}
+if(tap&&Math.hypot(e.clientX-tap.x,e.clientY-tap.y)>7)tap.m=true}
+else if(ptr.size===2){const o=[...ptr].find(([k])=>k!==e.pointerId)[1],d0=Math.hypot(prev[0]-o[0],prev[1]-o[1]),d1=Math.hypot(e.clientX-o[0],e.clientY-o[1]);
+if(d0>0&&d1>0)cam.dist=clamp(cam.dist*d0/d1,300,3200);pan(dx/2,dy/2)}
+ptr.set(e.pointerId,[e.clientX,e.clientY]);if(ptr.size<=2&&(tap?tap.m:true))setView('');req()});
+const end=e=>{ptr.delete(e.pointerId);if(e.type==='pointerup'&&tap&&!tap.m&&ptr.size===0&&performance.now()-tap.t<500)pick(e);if(ptr.size===0)tap=null};
+cv.addEventListener('pointerup',end);cv.addEventListener('pointercancel',end);
+cv.addEventListener('contextmenu',e=>e.preventDefault());
+cv.addEventListener('wheel',e=>{e.preventDefault();cam.dist=clamp(cam.dist*Math.exp(e.deltaY*.0012),300,3200);setView('');req()},{passive:false});
+function inPoly(x,y,p){let c=false;for(let i=0,j=p.length-1;i<p.length;j=i++){const[xi,yi]=p[i],[xj,yj]=p[j];if((yi>y)!==(yj>y)&&x<(xj-xi)*(y-yi)/(yj-yi)+xi)c=!c}return c}
+function pick(e){const r=cv.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;
+let id=null;for(let i=lrects.length-1;i>=0;i--){const q=lrects[i];if(x>=q[0]&&x<=q[2]&&y>=q[1]&&y<=q[3]){id=q[4];break}}
+if(!id)for(let i=hits.length-1;i>=0;i--)if(inPoly(x,y,hits[i][1])){id=hits[i][0];break}
+select(id===curId?null:id)}
+function select(id){curId=id;const d=INFO[id];
+$('info').innerHTML=d?`<b>${d[0]}</b><div class="m">${d[1]}</div><div class="d">${d[2]}</div>`:'<b>點選元件</b><div class="d">在 3D 圖上點元件，或從下方清單選擇，會顯示型號、尺寸與說明。</div>';
+document.querySelectorAll('#chips button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.id===id));req()}
+function go(t){const s={...cam},t0=performance.now(),my=++animId;const step=()=>{if(my!==animId)return;let k=Math.min(1,(performance.now()-t0)/480);k=k<.5?2*k*k:1-Math.pow(-2*k+2,2)/2;for(const key in t)cam[key]=s[key]+(t[key]-s[key])*k;draw();if(k<1)requestAnimationFrame(step)};requestAnimationFrame(step)}
+$('views').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+if(b.id==='lblBtn'){showLbl=!showLbl;b.setAttribute('aria-pressed',showLbl);req();return}
+setView(b.dataset.v);go(VIEWS[b.dataset.v])});
+setView(VIEWS[hv]?hv:'iso');$('chips').innerHTML=CHIPS.map(id=>`<button data-id="${id}" aria-pressed="false"><i style="background:${SWC[id]}"></i>${LBL[id]||INFO[id][0]}</button>`).join('');
+$('chips').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const id=b.dataset.id;select(id);
+if(anc[id]&&id!=='DUCT'){const a=anc[id];setView('');go({tx:a[0],ty:a[1],tz:Math.max(40,a[2]-60),dist:id==='CU'||id==='PSU'||id==='CX'||id==='CY'?640:520,yaw:clamp(cam.yaw,-.7,.7)||.45,pitch:clamp(cam.pitch,.05,.45)})}
+else{setView('iso');go(VIEWS.iso)}});
+}
+</script>
+</body>
+</html>

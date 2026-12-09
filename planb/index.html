@@ -1,0 +1,449 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PlanB</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@500;600;700&family=Inter:wght@400;500;600&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: clinical, production-ready — an electrical drawing set handed to manufacturing engineers.
+   IDEA: an EPLAN-style drawing package: numbered sheets, title blocks, cross-referenced device tags.
+   PICTURE: the live schematic itself; wires light up as the operator panel on the left is used.
+   COLOUR and TYPE: steel panel, black ink on white paper, alarm red only for EMO; Inter Tight + Inter + Noto Sans TC.
+   LAYOUT: operator/simulator strip left, drawing sheet right, sheet tabs above, notes and BOM on the last sheet. */
+:root{color-scheme:light dark;
+--bg:light-dark(#d5dbe0,#16191c);--paper:light-dark(#ffffff,#1f2327);--ink:light-dark(#111417,#e8ecef);--mute:light-dark(#5b6670,#8f9aa3);
+--grid:light-dark(#eef1f3,#262b30);--line:light-dark(#2a2f34,#c9d0d6);--red:#e8251a;
+--wL:light-dark(#7a4a1e,#c08a55);--wN:light-dark(#1d64c7,#5a9cf0);--wPE:#3a9a3a;--wDC:light-dark(#8a1fb5,#c27be6);--w24:light-dark(#c4161c,#ff5a52);--w0:light-dark(#1d3f8a,#6f8fe0);--wS:light-dark(#444b52,#aab3bb);--wM:light-dark(#d06a00,#ff9a3c);--wE:light-dark(#0b7d7d,#3cc6c6);
+--live:light-dark(#ff7a00,#ffb14a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 Inter,"Noto Sans TC",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Inter Tight","Noto Sans TC",sans-serif;font-weight:700;line-height:1.1;margin:0}
+h1{font-size:clamp(24px,3vw,34px);text-wrap:balance}
+header{padding:20px max(3vw,14px) 10px;display:flex;flex-wrap:wrap;gap:8px 24px;align-items:end;justify-content:space-between}
+header p{margin:4px 0 0;color:var(--mute);max-width:70ch}
+.tabs{display:flex;gap:4px;flex-wrap:wrap;padding:0 max(3vw,14px)}
+.tabs button{font:600 14px "Inter Tight","Noto Sans TC",sans-serif;border:0;background:transparent;color:var(--ink);padding:10px 14px;min-height:44px;border-radius:8px 8px 0 0;cursor:pointer;opacity:.7}
+.tabs button[aria-selected=true]{background:var(--paper);opacity:1}
+.tabs button:focus-visible,.panel button:focus-visible{outline:3px solid var(--live);outline-offset:2px}
+.wrap{display:grid;grid-template-columns:260px minmax(0,1fr);gap:0;padding:0 max(3vw,14px) 30px}
+.panel{background:light-dark(#11151a,#0d1013);color:#e8ecef;padding:16px;border-radius:0 0 0 10px;display:flex;flex-direction:column;gap:12px}
+.panel h3{font-size:13px;color:#9aa6b0;font-weight:600}
+.panel .row{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.panel button{font:600 13px Inter,"Noto Sans TC",sans-serif;min-height:44px;border-radius:8px;border:1px solid #39424a;background:#20262c;color:#e8ecef;cursor:pointer;padding:6px}
+.panel button.on{background:#2f6b3f;border-color:#4fb06a}
+.b-emo{background:var(--red)!important;border-color:#ff7a70!important;border-radius:50%!important;width:92px;height:92px;justify-self:center;font-size:14px!important;box-shadow:0 6px 0 #8c120c}
+.b-emo.on{transform:translateY(5px);box-shadow:0 1px 0 #8c120c;background:#a3140d!important}
+.b-on{background:#1f7a3a!important}.b-off{background:#8c1b14!important}.b-rst{background:#1d4f9a!important}
+.leds{display:grid;gap:6px;font-size:13px}
+.led{display:flex;gap:8px;align-items:center}
+.led i{width:12px;height:12px;border-radius:50%;background:#39424a;flex:none}
+.led.on i{background:#5bff8a;box-shadow:0 0 8px #5bff8a}.led.on.r i{background:#ff4a3d;box-shadow:0 0 8px #ff4a3d}.led.on.a i{background:#ffb02e;box-shadow:0 0 8px #ffb02e}
+.status{background:#000;border-radius:8px;padding:10px;font:600 14px "Inter Tight","Noto Sans TC",sans-serif;color:#5bff8a;min-height:62px}
+.status small{display:block;color:#9aa6b0;font-weight:500;font-size:12px}
+.sheet{background:var(--paper);border-radius:0 10px 10px 0;padding:10px;position:relative}
+.sheet svg{width:100%;height:auto;display:block;background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);background-size:20px 20px}
+.info{border-top:1px solid var(--grid);padding:10px 4px 2px;font-size:14px;min-height:64px}
+.info b{font-family:"Inter Tight","Noto Sans TC",sans-serif}
+.r3d{display:grid;grid-template-columns:minmax(0,1fr) 260px;gap:16px;align-items:start;margin:8px 0 18px}
+.r3d-img{margin:0;background:#fff;border:1px solid var(--grid);border-radius:8px;display:flex;justify-content:center;padding:8px}
+.r3d-img img{display:block;max-width:100%;height:auto;max-height:720px;width:auto}
+.r3d-lb{font-size:13px;color:var(--mute);margin:4px 0 6px}
+.r3d-btns{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.r3d-btns button{font:inherit;padding:6px 14px;border-radius:6px;border:1px solid var(--grid);background:var(--paper);color:inherit;cursor:pointer}
+.r3d-btns button[aria-pressed="true"]{background:var(--live);color:#06231a;border-color:var(--live)}
+.r3d-note{font-size:13px;color:var(--mute);margin:0 0 12px;overflow-wrap:anywhere}
+@media(max-width:860px){.r3d{grid-template-columns:minmax(0,1fr)}}
+.psvg{overflow-x:auto;background:var(--paper);border:1px solid var(--grid);border-radius:8px}
+.psvg svg{display:block;width:100%;min-width:760px;height:auto}
+.pc rect,.pc circle{stroke:var(--line);stroke-width:1.4}
+.pc text{font-size:14px;text-anchor:middle;font-weight:600}.pc text.s{font-size:11.5px;font-weight:400;fill:var(--mute)}
+.pc{cursor:pointer}.pc:hover rect,.pc:hover circle,.pc.sel rect,.pc.sel circle{stroke:var(--live);stroke-width:3}
+.k-ac rect{fill:light-dark(#efe2d4,#3a2c20)}.k-dc rect{fill:light-dark(#f6d6d6,#3d2223)}.k-etel rect{fill:light-dark(#d9e3f3,#1e2a3d)}
+.k-ctl rect{fill:light-dark(#fff1c7,#3a3218)}.k-term rect{fill:light-dark(#e6e9ec,#2c3136)}.k-saf rect{fill:light-dark(#ffd9a8,#4a3014)}
+.k-duct rect{fill:url(#hatch);stroke:var(--mute);stroke-width:1}.k-duct text{fill:var(--mute);font-weight:400}
+.k-opt rect{fill:none;stroke-dasharray:6 4}.k-door circle{fill:var(--paper)}
+.rail{stroke:var(--mute);stroke-width:6;opacity:.5}.clr{fill:light-dark(#e7f6ec,#17291d);stroke:#3a9a3a;stroke-dasharray:6 4;opacity:.8}
+.dim{stroke:var(--mute);stroke-width:1}.dimt{font-size:13px;fill:var(--mute);text-anchor:middle}
+.view{display:none}.view.act{display:block}
+/* SVG drawing */
+.w{fill:none;stroke-width:2.2;stroke-linejoin:round;stroke-linecap:round;transition:stroke .2s}
+.L{stroke:var(--wL)}.N{stroke:var(--wN)}.PE{stroke:var(--wPE);stroke-dasharray:8 4}.DC{stroke:var(--wDC)}.P24{stroke:var(--w24)}.M0{stroke:var(--w0)}.S{stroke:var(--wS)}.MOT{stroke:var(--wM)}.ENC{stroke:var(--wE);stroke-dasharray:6 3}
+.w:not(.on):not(.PE){opacity:.35}
+.w.on{stroke-width:3.2;filter:drop-shadow(0 0 3px var(--live));animation:flow 1s linear infinite;stroke-dasharray:14 6}
+@keyframes flow{to{stroke-dashoffset:-20}}
+@media(prefers-reduced-motion:reduce){.w.on{animation:none;stroke-dasharray:none}}
+.ld,.bl{stroke:var(--line);stroke-width:2.2;stroke-linecap:round}
+.ct .bc{display:none}.ct.closed .bc{display:inline}.ct.closed .bo{display:none}
+.ct.closed .bl{stroke:var(--live)}
+text{fill:var(--ink);font-family:Inter,"Noto Sans TC",sans-serif}
+.lb{font-size:12px;font-weight:600;text-anchor:middle}.lb2{font-size:10.5px;fill:var(--mute);text-anchor:middle}
+.tx{font-size:12px}.tm{font-size:11px;fill:var(--mute)}.tt{font:700 15px "Inter Tight","Noto Sans TC",sans-serif}
+.bx{fill:var(--paper);stroke:var(--line);stroke-width:1.6}.bx.dash{stroke-dasharray:5 4;fill:none}
+.cmp{cursor:pointer}.cmp:hover .bx,.cmp:hover .ld{stroke:var(--live)}
+.hit{fill:transparent}
+.coil rect{fill:var(--paper);stroke:var(--line);stroke-width:2}.coil.on rect{fill:var(--live)}
+.lamp circle{fill:var(--paper);stroke:var(--line);stroke-width:2}.lamp line{stroke:var(--line);stroke-width:1.6}
+.dot{fill:var(--line)}.sel .bx,.sel rect,.sel circle{stroke:var(--live)!important;stroke-width:3!important}
+.mech{stroke:var(--mute);stroke-width:1.4;stroke-dasharray:4 3}
+.tb rect{fill:none;stroke:var(--line);stroke-width:1.2}
+/* notes sheet */
+.doc{background:var(--paper);border-radius:10px;padding:clamp(16px,3vw,36px);margin:0 max(3vw,14px) 30px}
+.doc h2{font-size:22px;margin:26px 0 10px}.doc h2:first-child{margin-top:0}
+.doc p,.doc li{max-width:78ch}
+table{border-collapse:collapse;width:100%;font-size:14px;margin:6px 0 10px}
+th,td{border-bottom:1px solid var(--grid);padding:7px 8px;text-align:left;vertical-align:top}
+th{font-family:"Inter Tight","Noto Sans TC",sans-serif;background:var(--grid)}
+.warn{border-left:4px solid var(--red);padding:8px 14px;background:light-dark(#fff3f2,#2a1a19);margin:10px 0}
+.scroll{overflow-x:auto}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:12px;color:var(--mute);padding:6px 4px}
+.legend span::before{content:"";display:inline-block;width:22px;height:3px;margin-right:6px;vertical-align:middle;background:var(--c)}
+@media(max-width:860px){.wrap{grid-template-columns:minmax(0,1fr)}.panel{border-radius:0}.sheet{border-radius:0 0 10px 10px}
+.panel{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}}
+@media print{.panel,.tabs,header p{display:none}.wrap{display:block}.view{display:block!important;page-break-after:always}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header>
+<div>
+<h1>PlanB：一個 Breaker、一台 24V 電源、PS300 + 兩台驅動器，保留 EMO + RESET</h1>
+<p>依測試盤架構簡化：Q1 → PS1 24V 與 PS300 → 兩台 EA-P2M-300-07/15A 共用 DC Bus 與 24V。只加 KM1 接觸器（由 PS300 ERC 驅動）和機台 EMO 盒。X 軸 2 × ILM03-060-3UAX2、Y 軸 2 × ILM06-060-3RBX2 各自並聯，2D 編碼器 1Vpp 分送兩台 X10。左側可模擬送電與 EMO，點選元件看說明。</p>
+</div>
+<div class="tm" style="font-size:12px;color:var(--mute)">圖號 XY-PB-001 · Rev A · 2026-12-07 · PlanB 精簡方案（XY-EL-002 另存），待審</div>
+</header>
+
+<nav class="tabs" role="tablist" id="tabs"></nav>
+
+<div class="wrap" id="drawWrap">
+<aside class="panel" aria-label="操作盤模擬">
+<div style="display:grid">
+<h3>斷路器</h3>
+<button data-tg="q1" style="margin-top:6px">Q1 Breaker</button>
+</div>
+<div style="display:grid">
+<h3>機台 EMO 盒</h3>
+<button class="b-emo" data-tg="emo" aria-pressed="false">S0 EMO</button>
+</div>
+<div>
+<h3>復歸 / 軟體</h3>
+<div class="row" style="margin-top:6px">
+<button class="b-rst" data-pl="rst">S1 RESET</button><button data-tg="swEn">軟體 Enable</button>
+</div>
+</div>
+<div>
+<h3>故障模擬</h3>
+<div class="row" style="grid-template-columns:1fr;margin-top:6px"><button data-tg="fault">PS300 異常（ERC = 0V）</button></div>
+</div>
+<div class="leds">
+<div class="led" id="L_h1"><i></i>24V · ETEL 邏輯 · 編碼器</div>
+<div class="led" id="L_h2"><i></i>PS300 ERC = 24V</div>
+<div class="led" id="L_h3"><i></i>DIN1 有電（Quick Stop 解除）</div>
+<div class="led" id="L_h4"><i></i>KM1 吸合 · DC Bus 326V</div>
+</div>
+<div class="status" id="status"></div>
+<div style="font-size:12px;color:#9aa6b0">建議順序：Q1 → S1 RESET → 軟體 Enable。按 EMO：KM1 切 PS300 的 AC、DIN1 讓兩台驅動器 Quick Stop；放開 EMO 後要再按 RESET 才送電。</div>
+</aside>
+<main class="sheet">
+<div id="sheets"></div>
+<div class="legend">
+<span style="--c:var(--wL)">L 相 AC</span><span style="--c:var(--wN)">N 中性線</span><span style="--c:var(--wPE)">PE 接地</span><span style="--c:var(--wDC)">DC Bus 326V</span><span style="--c:var(--w24)">+24VDC</span><span style="--c:var(--w0)">0V</span><span style="--c:var(--wS)">控制 / EMO</span><span style="--c:var(--wM)">馬達 UVW</span><span style="--c:var(--wE)">編碼器</span><span style="--c:var(--live)">通電中</span>
+</div>
+<div class="info" id="info"><b>點選元件</b> 查看功能、建議規格與接線注意事項。</div>
+</main>
+</div>
+
+<section class="doc view" id="v-notes"></section>
+<section class="doc view" id="v-panel">
+<h2>PlanB 電盤配置：背板 400 W × 544 H mm，四周留白 50 mm，上下各一支把手，安裝深度 300 mm</h2>
+<p>元件區 300 × 444 mm：上排 Q1、KM1、WDR-240-24、保險絲與端子，中間線槽，下排 ETEL 三台模組與馬達分岔端子。左為正視圖，右為側視圖，尺寸單位 mm。點選元件看說明。<b><a href="../planb3d/">開啟 3D 配盤圖（手機可看）</a> · <a href="../wiring/">開啟 2D / 3D 配線圖</a></b></p>
+<div class="psvg"><svg id="pnlSvg" viewBox="0 0 960 680"></svg></div>
+<div class="info" id="pinfo"><b>點選元件</b> 查看型號、尺寸與安裝注意事項。</div>
+<div id="pnlDoc"></div>
+</section>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+/* ---------- SVG symbol helpers ---------- */
+const W=(net,cls,...p)=>`<polyline class="w ${cls}" data-net="${net}" points="${p.flat().join(' ')}"/>`;
+const T=(x,y,t,c='tx',a='start')=>`<text class="${c}" x="${x}" y="${y}" text-anchor="${a}">${t}</text>`;
+const dot=(x,y)=>`<circle class="dot" cx="${x}" cy="${y}" r="3.5"/>`;
+const ct=(x,y,id,lab,key,nc,lab2='')=>`<g class="ct cmp" data-id="${id}" data-st="${key}">
+<line class="ld" x1="${x}" y1="${y}" x2="${x+12}" y2="${y}"/><line class="ld" x1="${x+28}" y1="${y}" x2="${x+40}" y2="${y}"/>
+${nc?`<line class="ld" x1="${x+28}" y1="${y}" x2="${x+28}" y2="${y+7}"/>`:''}
+<line class="bl bo" x1="${x+12}" y1="${y}" x2="${x+30}" y2="${y-13}"/><line class="bl bc" x1="${x+12}" y1="${y}" x2="${x+30}" y2="${y}"/>
+<rect class="hit" x="${x}" y="${y-24}" width="40" height="36"/>
+${lab?`<text class="lb" x="${x+20}" y="${y-17}">${lab}</text>`:''}${lab2?`<text class="lb2" x="${x+20}" y="${y+20}">${lab2}</text>`:''}</g>`;
+const box=(x,y,w,h,id,t,sub=[],dash)=>`<g class="cmp" data-id="${id}"><rect class="bx${dash?' dash':''}" x="${x}" y="${y}" width="${w}" height="${h}" rx="4"/>
+<text class="lb" x="${x+w/2}" y="${y+18}">${t}</text>${sub.map((s,i)=>`<text class="lb2" x="${x+w/2}" y="${y+34+i*14}">${s}</text>`).join('')}</g>`;
+const coil=(x,y,id,lab,key,lab2='')=>`<g class="coil cmp" data-id="${id}" data-st="${key}"><line class="ld" x1="${x}" y1="${y}" x2="${x+10}" y2="${y}"/><rect x="${x+10}" y="${y-11}" width="30" height="22"/><line class="ld" x1="${x+40}" y1="${y}" x2="${x+50}" y2="${y}"/>
+<text class="lb" x="${x+25}" y="${y-17}">${lab}</text>${lab2?`<text class="lb2" x="${x+25}" y="${y+25}">${lab2}</text>`:''}</g>`;
+const lamp=(x,y,id,lab,col,key)=>`<g class="lamp cmp" data-id="${id}" data-st="${key}" style="--lc:${col}"><line class="ld" x1="${x}" y1="${y}" x2="${x+13}" y2="${y}"/><circle cx="${x+25}" cy="${y}" r="12"/>
+<line x1="${x+17}" y1="${y-8}" x2="${x+33}" y2="${y+8}"/><line x1="${x+33}" y1="${y-8}" x2="${x+17}" y2="${y+8}"/><line class="ld" x1="${x+37}" y1="${y}" x2="${x+50}" y2="${y}"/>
+<text class="lb" x="${x+25}" y="${y-18}">${lab}</text></g>`;
+const fuse=(x,y,id,lab,lab2='')=>`<g class="cmp" data-id="${id}"><line class="ld" x1="${x}" y1="${y}" x2="${x+40}" y2="${y}"/><rect class="bx" x="${x+8}" y="${y-6}" width="24" height="12"/><text class="lb" x="${x+20}" y="${y-12}">${lab}</text>${lab2?`<text class="lb2" x="${x+20}" y="${y+20}">${lab2}</text>`:''}</g>`;
+const gnd=(x,y)=>`<g><line class="w PE" x1="${x}" y1="${y-14}" x2="${x}" y2="${y}" style="opacity:1"/><line class="ld" x1="${x-10}" y1="${y}" x2="${x+10}" y2="${y}"/><line class="ld" x1="${x-6}" y1="${y+4}" x2="${x+6}" y2="${y+4}"/><line class="ld" x1="${x-2}" y1="${y+8}" x2="${x+2}" y2="${y+8}"/></g>`;
+const tb=(y,no,title)=>`<g class="tb"><rect x="800" y="${y}" width="390" height="46"/><line x1="800" y1="${y+23}" x2="1190" y2="${y+23}" stroke="var(--line)"/><line x1="1100" y1="${y}" x2="1100" y2="${y+46}" stroke="var(--line)"/>
+<text class="tx" x="810" y="${y+16}">XY 精密平台 · ETEL AccurET Modular 300</text><text class="tx" x="810" y="${y+39}" style="font-weight:600">${title}</text>
+<text class="tm" x="1105" y="${y+16}">XY-PB-001</text><text class="tm" x="1105" y="${y+39}">Sheet ${no}/4 · Rev A</text></g>`;
+const brk2=(x,y,id,lab,key,sub)=>ct(x,y,id,'',key)+ct(x,y+30,id,'',key)+`<line class="mech" x1="${x+21}" y1="${y-7}" x2="${x+21}" y2="${y+24}"/>
+<g class="cmp" data-id="${id}"><rect class="bx dash" x="${x-8}" y="${y-38}" width="56" height="84"/><text class="lb" x="${x+20}" y="${y-44}">${lab}</text><text class="lb2" x="${x+20}" y="${y+60}">${sub}</text></g>`;
+
+/* ---------- Sheet 1: architecture ---------- */
+const s1=`<svg viewBox="0 0 1200 560">${T(20,30,'Sheet 1 · 系統架構：1 個 Breaker、1 台 24V 電源、1 台 ETEL 電源、2 台驅動器，加 KM1 + EMO 盒','tt')}
+${box(30,250,110,60,'X0','X0 市電輸入',['1Φ 220VAC + PE'])}
+${box(180,250,90,60,'Q1','Q1 Breaker',['2P C13A'])}
+${W('Lin','L',[140,280],[180,280])}
+${W('L1','L',[270,280],[300,280],[300,180],[340,180])}${W('L1','L',[300,280],[300,400],[340,400])}${dot(300,280)}
+${box(340,150,110,60,'KM1','KM1 接觸器',['RESET 送電 / EMO 斷電'])}
+${box(340,370,130,60,'PS1','PS1 WDR-240-24',['24VDC 10A'])}
+${W('L4','L',[450,180],[500,180])}
+${box(500,140,140,80,'PSU','ACCURET PS300',['ETEL 電源模組','DC Bus 326V'])}
+${box(700,70,160,70,'CX','CTRL-X',['EA-P2M-300-07/15A','X1 ∥ X2'])}
+${box(700,200,160,70,'CY','CTRL-Y',['EA-P2M-300-07/15A','Y1 ∥ Y2'])}
+${W('DC','DC',[640,180],[670,180],[670,105],[700,105])}${W('DC','DC',[670,180],[670,235],[700,235])}${dot(670,180)}
+${box(910,50,120,38,'MX','X1 線性馬達')}${box(910,96,120,38,'MX','X2 線性馬達')}
+${box(910,180,120,38,'MY','Y1 線性馬達')}${box(910,226,120,38,'MY','Y2 線性馬達')}
+${W('motX','MOT',[860,105],[885,105],[885,69],[910,69])}${W('motX','MOT',[885,105],[885,115],[910,115])}
+${W('motY','MOT',[860,235],[885,235],[885,199],[910,199])}${W('motY','MOT',[885,235],[885,245],[910,245])}
+${W('P24','P24',[470,400],[690,400],[690,125],[700,125])}${W('P24','P24',[690,255],[700,255])}${W('P24','P24',[560,400],[560,220])}${dot(690,255)}${dot(560,400)}
+${T(552,330,'24V → P00 / X100 菊鏈','tm','end')}
+${box(520,460,150,60,'S0','機台 EMO 盒',['S0 EMO · S1 RESET'])}
+${W('erc','S',[610,220],[610,460])}${T(616,450,'ERC → EMO → KM1 線圈','tm')}
+${W('e1','S',[520,490],[320,490],[320,195],[340,195])}
+${W('din','S',[670,490],[800,490],[800,270])}${T(676,482,'DIN1 Quick Stop','tm')}
+${box(910,320,140,60,'ENC','2D 光學編碼器',['X / Y 兩通道'])}
+${W('enc','ENC',[910,350],[830,350],[830,270])}${W('enc','ENC',[870,350],[870,160],[845,160],[845,140])}${dot(870,350)}${T(876,300,'X ch → CTRL-X / Y ch → CTRL-Y','tm')}
+${box(910,410,140,50,'PC','PC / ComET',['TransnET'])}
+${T(30,545,'開 Q1：24V、驅動器邏輯與編碼器先上電；按 RESET 後 KM1 才把 220V 送給 PS300 建立 DC Bus。','tm')}
+${tb(504,1,'系統架構 / 單線圖')}</svg>`;
+
+/* ---------- Sheet 2: main power ---------- */
+const s2=`<svg viewBox="0 0 1200 600">${T(20,30,'Sheet 2 · 主電源迴路（AC 220V / DC Bus / 24VDC）','tt')}
+${box(25,95,55,80,'X0','X0',['L','N','PE'])}${dot(80,120)}${dot(80,150)}${gnd(52,195)}
+${W('Lin','L',[80,120],[200,120])}${W('Lin','N',[80,150],[200,150])}${dot(140,120)}${dot(155,150)}
+${W('Lin','L',[140,120],[140,200])}${W('Lin','N',[155,150],[155,200])}${box(133,200,14,30,'RV','',[],1)}${box(148,200,14,30,'RV','',[],1)}${gnd(140,250)}${gnd(155,250)}<line class="ld" x1="140" y1="230" x2="140" y2="236"/><line class="ld" x1="155" y1="230" x2="155" y2="236"/>${T(118,275,'RV1/RV2 選配','lb2','start')}
+${brk2(200,120,'Q1','Q1 Breaker','q1','2P C13A')}
+${W('L1','L',[240,120],[380,120])}${W('L1','N',[240,150],[380,150])}
+${W('L1','L',[268,120],[268,380],[290,380])}${W('L1','N',[256,150],[256,410],[290,410])}${dot(268,120)}${dot(256,150)}
+${ct(380,120,'KM1','KM1','km1',0,'')}${ct(380,150,'KM1','','km1')}${T(400,180,'1-2 / 3-4','lb2','middle')}<line class="mech" x1="401" y1="113" x2="401" y2="144"/>
+${W('L4','L',[420,120],[520,120])}${W('L4','N',[420,150],[520,150])}
+${box(520,85,170,130,'PSU','ACCURET PS300',['EA-S0M-300-10/40A','P01: 1 PE · 2 L · 3 N','P104 → DC Bus 326V','P00 ↓  P100 ↗  P02 不接'])}
+${T(470,114,'P01-2','tm')}${T(470,144,'P01-3','tm')}
+${W('DC','DC',[690,110],[800,110])}${W('DC','DC',[785,110],[785,260],[800,260])}${dot(785,110)}
+${W('DC','M0',[690,150],[800,150])}${W('DC','M0',[770,150],[770,300],[800,300])}${dot(770,150)}
+${T(694,104,'+Uz','tm')}${T(694,144,'−Uz','tm')}
+${box(800,80,200,110,'CX','CTRL-X',['EA-P2M-300-07/15A','X104: 1 +Uz · 2 −Uz · 3/4 PE','X100 ← 24V 菊鏈','X12 → X1∥X2（Sheet 4）'])}${gnd(900,210)}<line class="w PE" x1="900" y1="190" x2="900" y2="196" style="opacity:1"/>
+${box(800,230,200,110,'CY','CTRL-Y',['EA-P2M-300-07/15A','X104: 1 +Uz · 2 −Uz · 3/4 PE','X100 ← 24V 菊鏈','X12 → Y1∥Y2（Sheet 4）'])}${gnd(900,360)}<line class="w PE" x1="900" y1="340" x2="900" y2="346" style="opacity:1"/>
+${W('P24','P24',[670,85],[670,68],[1025,68],[1025,165],[1000,165])}${W('P24','P24',[1000,182],[1045,182],[1045,318],[1000,318])}
+${T(680,62,'P100 → X100(X) → X100(Y)：+24V · 0V · PS READY · PS OPEN','tm')}
+${T(534,232,'P00','tm','end')}
+${W('erc','S',[585,215],[585,262],[640,262])}${T(646,266,'4 ERC+ → Sheet 3','tm')}
+${W('erc','M0',[570,215],[570,290],[640,290])}${T(646,294,'3 ERC− ← Sheet 3','tm')}
+${W('P24','M0',[555,215],[555,245])}${T(555,259,'2 0V','tm','middle')}
+${box(290,350,130,85,'PS1','PS1 WDR-240-24',['24V 10A','唯一的 24V 電源'])}
+${W('P24','P24',[420,372],[450,372])}${dot(450,372)}${fuse(450,372,'F1','F1 6.3A T','')}${W('P24','P24',[490,372],[540,372],[540,215])}${T(534,300,'1 +24V','tm','end')}
+${W('P24','P24',[450,372],[450,430])}${fuse(450,430,'F2','F2 2A','')}${W('P24','P24',[490,430],[520,430])}${T(526,434,'+24V(F2) → Sheet 3 EMO / DIN1','tm')}
+${W('P24','M0',[420,410],[436,410],[436,520],[700,520])}${gnd(436,544)}
+${T(452,538,'0V（PS1）→ P00-2、X11-3；只在此處單點接 PE','tm')}
+${T(30,580,'PE：模組外殼、馬達線屏蔽接導電背板。TN-S 系統；Q1 為 ETEL 指定的 C13A，同時保護 PS1。若現場要求漏電保護，前端加 Type B 漏電斷路器。','tm')}
+${tb(548,2,'主電源迴路')}</svg>`;
+
+/* ---------- Sheet 3: EMO / KM1 control ---------- */
+const s3=`<svg viewBox="0 0 1200 560">${T(20,30,'Sheet 3 · EMO 與 KM1 控制：EMO 同時斷 KM1（PS300 AC）與 DIN1（Quick Stop），RESET 才重新送電','tt')}
+${box(30,100,130,40,'PSU','P00-4 ERC+')}
+${W('erc','S',[160,120],[240,120])}${ct(240,120,'S0','S0 EMO','emoNC',1,'11-12')}${W('e1','S',[280,120],[360,120])}${dot(340,120)}
+${ct(360,120,'S1','S1 RESET','rst',0,'NO 藍')}${W('nS','S',[400,120],[700,120])}${dot(540,120)}
+${W('e1','S',[340,120],[340,190],[360,190])}${ct(360,190,'KM1','KM1','km1',0,'13-14 自保')}${W('nH','S',[400,190],[540,190],[540,120])}
+${coil(700,120,'KM1','KM1','km1','LC1D18BL 24VDC')}${W('nCoil','M0',[750,120],[900,120])}
+${box(900,100,130,40,'PSU','P00-3 ERC−')}
+<rect class="bx dash" x="222" y="70" width="196" height="88" rx="6"/>${T(224,64,'機台 EMO 盒（經 X2 端子）','tm')}
+${T(560,230,'線圈 2.4 W ≈ 0.1 A < ERC 上限 0.2 A，ERC 直接驅動，不需中繼繼電器','tm')}
+${T(560,248,'線圈並聯突波抑制二極體（ERC 為 24V 直流輸出）','tm')}
+${box(30,300,130,40,'F2','+24V（F2）')}
+${W('p24','P24',[160,320],[240,320])}${ct(240,320,'S0','S0','emoNC',1,'21-22')}${W('din','S',[280,320],[700,320])}
+${box(700,302,320,36,'QS','X11-9 DIN1 Quick Stop（CTRL-X 與 CTRL-Y 並聯）')}${W('din','M0',[1020,320],[1080,320])}${T(1086,324,'0V','tm')}
+<line class="mech" x1="261" y1="113" x2="261" y2="313"/>
+${['開 Q1 後 KM1 不會自己吸合：EMO 未按下且 PS300 正常（ERC = 24V）時，按 S1 RESET 才送電','按下 EMO：S0 11-12 斷 KM1（切 PS300 的 AC），S0 21-22 斷 DIN1（兩台驅動器同時 Quick Stop）','放開 EMO 不會自動送電；停電後復電也一樣，要再按 RESET','PS300 或驅動器異常時 ERC 變 0V，KM1 釋放；清除錯誤後按 RESET','正常關機：軟體 Disable → Q1 OFF；不要用 EMO 當日常開關（KM1 每分鐘最多投入一次）'].map((t,i)=>T(40,382+i*20,'· '+t,'tx')).join('')}
+${box(30,490,720,36,'BYP','X103 STO 不使用：兩台控制器都裝 ETEL bypass 插頭')}
+${tb(504,3,'EMO 與 KM1 控制迴路')}</svg>`;
+
+/* ---------- Sheet 4: motors & encoder (no motor contactors) ---------- */
+const phase=(base,ya,yb,net)=>[['U','X12-2 PH1'],['V','X12-3 PH2'],['W','X12-4 PH3'],['PE','X12-1 PE']].map(([p,pin],i)=>{const yx=base+25*i,xv=460+i*25,y1=ya+20*i,y2=yb+20*i,c=p=='PE'?'PE':'MOT';
+return W(net,c,[260,yx],[380,yx])+W(net,c,[420,yx],[xv,yx],[xv,y1],[620,y1])+W(net,c,[xv,y1],[xv,y2],[620,y2])+dot(xv,y1)+T(266,yx-4,pin,'tm')+T(600,y1-3,p,'tm')+T(600,y2-3,p,'tm')}).join('');
+const s4=`<svg viewBox="0 0 1200 760">${T(20,30,'Sheet 4 · 馬達並聯與 2D 編碼器接線','tt')}
+${box(40,60,220,220,'CX','CTRL-X',['EA-P2M-300-07/15A','ELLA_X_2D_SINCOS','X12 馬達 (Axis 1)','','','','','X10 編碼器 1Vpp','','X11 GPIO'])}
+${box(40,420,220,240,'CY','CTRL-Y',['EA-P2M-300-07/15A','ELLA_Y_2DMODE','X12 馬達 (Axis 1)','','','','','','X10 編碼器 1Vpp','','X11 GPIO'])}
+${box(380,82,40,110,'X10','X10',[])}${box(380,442,40,110,'X20','X20',[])}${T(400,210,'端子台','lb2','middle')}${T(400,570,'端子台','lb2','middle')}
+${phase(100,75,205,'motX')}${phase(460,435,565,'motY')}
+${box(620,55,170,100,'MX','X1 ILM03-060-3UAX2',['','','','PTC（若有）'])}${box(620,185,170,100,'MX','X2 ILM03-060-3UAX2',['','','','PTC（若有）'])}
+${box(620,415,170,100,'MY','Y1 ILM06-060-3RBX2',['','','','PTC（若有）'])}${box(620,545,170,100,'MY','Y2 ILM06-060-3RBX2',['','','','PTC（若有）'])}
+${box(270,300,160,90,'ENC','2D 光學編碼器',['1Vpp SIN/COS','X ch / Y ch','+5.2V 由 X10-4 供'])}
+${W('enc','ENC',[310,300],[310,232],[260,232])}${W('enc','ENC',[345,390],[345,600],[260,600])}${T(316,262,'X ch → X10','tm')}${T(351,410,'Y ch → X10','tm')}
+${T(830,72,'X10 編碼器腳位（1Vpp）','tt')}
+${['4 +5.2V · 5/12 GND','14 SIN+ · 7 SIN−','13 COS+ · 6 COS−','15 IDX+ · 8 IDX−','10 EHS/L1 · 11 ELS/L2（TTL）','1/2/3/9 保留，不可接'].map((t,i)=>T(840,98+i*20,t,'tx')).join('')}
+${T(840,224,'+5.2V 兩軸共用上限 1.2 A；兩台控制器的 +5.2V 不可並接','tm')}
+${T(830,262,'並聯接線要點','tt')}
+${['兩顆馬達 PH1-PH1、PH2-PH2、PH3-PH3 同相序並接','磁軌機械對齊至相同電氣角（磁週期 64 mm）','兩路動力線等長、同規格，於 X10/X20 端子台分岔','控制器軸電流 = 兩顆馬達電流總和','控制器為瓶頸：每顆只分到 3.5 A cont / 7.5 A peak','馬達線不經接觸器，X12 直接到分岔端子','動力線與編碼器線分槽佈線，間距 ≥ 20 cm','屏蔽層在電盤出口 360° 夾到背板','馬達 PTC：需外接 PTC 繼電器（選配）'].map((t,i)=>T(840,290+i*22,'· '+t,'tx')).join('')}
+${tb(700,4,'馬達並聯與編碼器')}</svg>`;
+
+const sheets=[['s1','系統架構',s1],['s2','主電源',s2],['s3','EMO 控制',s3],['s4','馬達與編碼器',s4],['notes','說明 / BOM',null],['panel','電盤配置',null]];
+$('#sheets').innerHTML=sheets.filter(s=>s[2]).map(s=>`<div class="view" id="v-${s[0]}">${s[2]}</div>`).join('');
+$('#tabs').innerHTML=sheets.map((s,i)=>`<button role="tab" data-v="${s[0]}">${i+1}. ${s[1]}</button>`).join('');
+
+/* ---------- notes ---------- */
+const tbl=(head,rows)=>`<div class="scroll"><table class="stack"><thead><tr>${head.map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map(c=>`<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+const cmp=[['Breaker','1 個','1 個 Q1（2P C13A）','Q1 + Q2 + Q3（漏電 + 動力 + 控制）'],['24V 電源','WDR-120-24','WDR-240-24 × 1','WDR-120-24 + WDR-240-24'],
+['ETEL 電源 / 驅動器','PS300 + 2 台','PS300 + 2 台（共用 DC Bus 與 24V）','同左'],['AC 接觸器','無','KM1 × 1','KM1 + KM2 + KM3'],
+['EMO','無','EMO 盒（EMO + RESET）','EMO 盒 + 安全繼電器 K10 + K2'],['EMO 動作','—','切 PS300 AC + DIN1 Quick Stop','Quick Stop → 延時斷 UVW 與 AC'],['主要元件數','5','8','約 20']];
+const bom=[['X0','進線端子','L / N / PE','1 組'],['Q1','Breaker','2P C13A 10 kA，ETEL 指定 Carlo Gavazzi GMB632PC13；同時保護 PS1 與 PS300','1'],
+['（選配）','Type B 漏電斷路器','現場要求漏電保護時加在 Q1 前（ETEL 規定只能用 Type B），例：ABB F202 B-25/0.03','—'],['（選配）RV1/RV2','突波吸收器','L-PE、N-PE 各一（例：S14K420），手冊建議','—'],
+['PS1','24V 電源','Mean Well WDR-240-24（24V 10A），取代原本的 WDR-120-24','1'],['F1/F2','保險絲端子','F1 6.3A 慢熔（ETEL 邏輯菊鏈）、F2 2A（EMO / DIN1）','2'],
+['KM1','接觸器','Schneider LC1D18BL（24VDC 低功耗線圈 2.4 W）+ 突波抑制二極體；內建 13-14 NO 做自保','1'],['S0 + S1','機台 EMO 盒','2 孔按鈕盒：S0 Ø40 紅色蘑菇頭 EMO、旋轉復歸、2NC；S1 藍色 RESET 1NO；4 芯以上 0.75 mm² 電纜接 X2','1 組'],
+['PSU','ETEL 電源模組','ACCURET PS300 EA-S0M-300-10/40A','1'],['CX/CY','ETEL 控制器','EA-P2M-300-07/15A','2'],['BYP','STO bypass 插頭','ETEL 原廠 X103 bypass 插頭','2'],
+['X1/X2','端子台','X1：24V / 0V 分配；X2：EMO 盒','約 12'],['X10/X20','馬達分岔端子','PH1–PH3 各 1 進 2 出 + PE','2 組'],['PE','PE 匯流排','所有 PE 匯集，接背板','1']];
+const seq=[['1','Q1 ON','220V 送到 PS1 與 KM1 上方。PS1 輸出 24V → F1 → PS300 P00 → P100 → 兩台 X100：ETEL 邏輯上電、編碼器有電、可用 ComET 連線。PS300 自檢正常後 ERC = 24V。F2 → EMO 21-22 → DIN1 有電（Quick Stop 解除）'],
+['2','按 S1 RESET','KM1 吸合並以 13-14 自保 → PS300 拿到 220V，完成突入後建立 DC Bus 326V、送出 PS READY'],
+['3','ComET / 上位機 Enable 軸','伺服 ON，可運轉'],
+['EMO','按下 EMO','KM1 釋放（PS300 斷 AC）且 DIN1 斷電：驅動器用 DC Bus 剩餘能量 Quick Stop，電容放完後失去動力，平台可能滑行到機械限位'],
+['復歸','旋轉釋放 EMO → S1 RESET → Enable','不會自動再送電'],['停電復電','市電恢復','24V 與邏輯自動上電，KM1 保持斷開，要按 RESET'],['關機','軟體 Disable → Q1 OFF','—']];
+const drop=[['K10 安全繼電器','沒有雙通道監控與交叉短路偵測，EMO 不是認證的安全功能（無 PL 等級）'],['KM2 / KM3 馬達接觸器','EMO 時馬達 UVW 不實體斷開，靠 PS300 斷電讓 DC Bus 放電'],
+['K2 ERC 中繼','改用低功耗線圈 KM1，由 ERC 直接驅動'],['Q2 / Q3 分路、PS2','24V 只用一台 WDR-240-24；Q1 跳脫時 24V 也會斷（編碼器位置會遺失）'],['Type B 漏電、突波吸收','列為選配，依現場要求加裝']];
+const wires=[['AC 主迴路 L / N（含 P01）','2.5 mm²','黑 / 淺藍'],['PE','2.5 mm²（主 PE 6 mm²）','黃綠'],['DC Bus P104 → X104','1.5 mm²（16 AWG）','原廠或紅/黑'],['24V 鏈 P100 → X100','0.75–1.0 mm²（≤ 6 A）','深藍 / 藍白'],['EMO 盒 / KM1 線圈 / DIN1','0.75 mm²','橘'],['馬達 X12','≥ 1.5 mm²，屏蔽電纜','原廠電纜'],['編碼器 X10','原廠屏蔽電纜，勿延長','原廠電纜']];
+const sizing=[['馬達型號（每軸 2 顆並聯）','ILM03-060-3UAX2','ILM06-060-3RBX2'],['推力常數 Kt','23.1 N/Arms','48.2 N/Arms'],['控制器每軸上限','7 Arms cont / 15 Arms 1 s','7 Arms cont / 15 Arms 1 s'],
+['每顆實際分到','3.5 / 7.5 Arms（額定的 35%）','3.5 / 7.5 Arms（額定的 35%）'],['軸可用推力（兩顆合計）','162 N cont / 347 N peak','337 N cont / 723 N peak'],
+['並聯等效 R / L（端子間）','0.665 Ω / 1.92 mH','1.42 Ω / 4.18 mH'],['PWM 頻率','20 kHz（10 kHz 漣波過大）','10 或 20 kHz']];
+const p24=[['CTRL-X 邏輯','1.3 A','2.5 A'],['CTRL-Y 邏輯','1.3 A','2.5 A'],['PS300 內部 + KM1 線圈（經 ERC）','0.6 A','0.6 A'],['DIN1 輸入','0.02 A','0.02 A'],['合計（WDR-240-24, 10 A）','3.2 A','5.6 A（56%）']];
+const pins=[['PS300 P01','1 PE · 2 L · 3 N · 4 NC'],['PS300 P00','1 +24V · 2 0V · 3 ERC− · 4 ERC+'],['PS300 P100 / CTRL X100','1 +24V · 2 0V · 3 PS READY · 4 PS OPEN（菊鏈）'],['CTRL X104','1 +Uz · 2 −Uz · 3 PE · 4 PE'],['CTRL X12','1 PE · 2 PH1 · 3 PH2 · 4 PH3'],['CTRL X11','9 DIN1（Quick Stop）· 3/8 GND · 14 DOUT1（Fault，可接上位機）'],['CTRL X103','STO bypass 插頭'],['PS300 P02','不接（無煞車電阻）']];
+const chk=['Q1 ON 後 KM1 保持斷開，按 RESET 才吸合','EMO 按下：KM1 釋放，DIN1 斷電；放開 EMO 不會自動送電','拔除 P00 ERC 線模擬 PS300 異常：KM1 釋放','停電復電：KM1 保持斷開','最高速運動中按 EMO：平台停在機械限位緩衝器之內','PE 連續性 < 0.1 Ω；絕緣電阻 AC 對 PE ≥ 1 MΩ（500VDC，先拔電子元件）','並聯馬達相電阻一致，Commutation 後低速推力無抖動'];
+$('#v-notes').innerHTML=`
+<h2>PlanB 設計重點</h2>
+<p>回到您測試盤的架構：<b>一個 Breaker → 一台 24V 電源 + 一台 ETEL 電源 → 兩台驅動器共用</b>。只多加兩樣東西：<b>KM1 接觸器</b>（讓 EMO 能切斷 PS300 的 220V，也是 ETEL 手冊要求由 ERC 控制的 AC 輸入接觸器）和<b>機台 EMO 盒</b>（EMO + RESET 兩顆按鈕）。</p>
+<p><b>為什麼要 RESET 按鈕：</b> EMO 放開或停電復電時，如果 KM1 自己吸合，DC Bus 會在沒人操作時重新帶電。加一顆 RESET 並讓 KM1 自保，送電一定要有人按。若您希望跟測試盤一樣開 Breaker 就全部送電，可把 S1 短路、拿掉自保，但不建議。</p>
+<h2>和測試盤、XY-EL-002 的比較</h2>
+${tbl(['項目','測試盤','PlanB','XY-EL-002（完整版）'],cmp)}
+<h2>啟動與 EMO 流程</h2>
+${tbl(['步驟','動作','結果'],seq)}
+<h2>拿掉的元件與代價</h2>
+${tbl(['拿掉','代價'],drop)}
+<div class="warn"><b>注意：</b> PlanB 的 EMO 只靠一個接觸器，沒有監控，不是認證的安全功能，適合內部實驗與開發設備；出貨給客戶或需要 CE / 安全認證時請用 XY-EL-002。EMO 後馬達沒有制動力，兩軸行程兩端必須有機械限位與緩衝器。KM1 由 ERC 直接驅動是依 ERC 上限 200 mA 與 LC1D18BL 線圈 2.4 W 推算，配線前請用實機確認 ERC 的輸出規格。腳位依 <i>ACCURET+ 300 Hardware Manual</i>，現場為前一代 EA-P2M-300-07/15A，請對照實機面板。</div>
+<h2>材料表（BOM）</h2>
+${tbl(['位號','名稱','規格','數量'],bom)}
+<h2>24V 用電預算</h2>
+${tbl(['負載','典型','最大'],p24)}
+<p>開機時每台控制器另有 3.8 A / 20 ms 突入，WDR-240-24 足夠；原本的 WDR-120-24（5 A）在最大負載下不夠。</p>
+<h2>電流與馬達核算</h2>
+${tbl(['項目','X 軸','Y 軸'],sizing)}
+<h2>腳位對照</h2>
+${tbl(['接頭','腳位'],pins)}
+<h2>線材</h2>
+${tbl(['迴路','線徑','顏色'],wires)}
+<h2>出廠檢查表</h2>
+<ul>${chk.map(c=>`<li>${c}</li>`).join('')}</ul>`;
+
+/* ---------- component info ---------- */
+const info={X0:'市電輸入端子 L / N / PE。220VAC 單相，僅限 TN-S 系統（ETEL 規定）。',RV:'選配突波吸收器 RV1（L-PE）、RV2（N-PE），例：S14K420。',
+Q1:'Q1 唯一的 Breaker：2P C13A 10 kA（ETEL 指定 Carlo Gavazzi GMB632PC13），同時保護 PS1 與 PS300。若現場需要漏電保護，前端加 Type B 漏電斷路器。',
+KM1:'KM1 接觸器 LC1D18BL：24VDC 低功耗線圈 2.4 W（≈ 0.1 A），由 PS300 的 ERC 直接驅動；串 EMO 11-12，S1 RESET 與 KM1 13-14 自保並聯。主接點 1-2 / 3-4 切 PS300 的 L / N。每分鐘最多投入一次。',
+PSU:'ACCURET PS300：AC 100–240V 單相，最大 13 Arms；P01 AC 輸入、P00 24V 控制 + ERC、P100 24V 與 PS READY 菊鏈、P104 DC Bus、P02 不接。',
+PS1:'PS1 Mean Well WDR-240-24（24V 10A）：唯一的 24V 電源，供 ETEL 邏輯（最大 5.5 A）與 EMO / DIN1。',F1:'F1 6.3 A 慢熔：PS1 → PS300 P00 → P100 → X100 菊鏈。',F2:'F2 2 A：EMO 21-22 → DIN1。',
+S0:'S0 EMO（機台 EMO 盒）：Ø40 紅色蘑菇頭、旋轉復歸、2NC。11-12 串 KM1 線圈，21-22 送 DIN1。',S1:'S1 RESET（藍 NO，EMO 盒）：EMO 已釋放且 ERC 正常時按下，KM1 吸合並自保。',
+QS:'X11-9 DIN1（GND X11-3），兩台控制器並聯，在 ComET 設為 Quick Stop。有電 = 正常、斷電 = 停止。',BYP:'X103 STO bypass 插頭：STO.A+/B+ → +24V，STO.A−/B− → 0V。',
+CX:'CTRL-X EA-P2M-300-07/15A：Axis 1 驅動 X1 + X2，X10 接編碼器 X 通道。',CY:'CTRL-Y EA-P2M-300-07/15A：Axis 1 驅動 Y1 + Y2，X10 接編碼器 Y 通道。',
+MX:'X1/X2：ILM03-060-3UAX2，並聯等效 R 0.665 Ω、L 1.92 mH，PWM 需 20 kHz。',MY:'Y1/Y2：ILM06-060-3RBX2，並聯等效 R 1.42 Ω、L 4.18 mH。',
+ENC:'2D 光學編碼器 1Vpp：X 通道 → CTRL-X X10，Y 通道 → CTRL-Y X10。兩台 +5.2V 不可並接。',X10:'X 軸馬達分岔端子。',X20:'Y 軸馬達分岔端子。',PC:'PC 執行 ComET，經 TransnET 連接控制器。'};
+
+/* ---------- simulation ---------- */
+const st={q1:false,emo:false,rst:false,fault:false,swEn:false,km1:false};
+function evalS(){
+const p24=st.q1, erc=p24&&!st.fault, e1=erc&&!st.emo;
+if(!e1)st.km1=false;else if(st.rst)st.km1=true;
+const dc=st.km1&&st.q1, din=p24&&!st.emo;
+if(!dc||!din||st.fault)st.swEn=false;
+const run=dc&&din&&st.swEn;
+const N={Lin:true,L1:st.q1,L4:dc,DC:dc,P24:p24,p24,erc,e1,nS:e1&&(st.rst||st.km1),nH:e1&&st.km1,nCoil:st.km1,din,motX:run,motY:run,enc:p24};
+const C={q1:st.q1,km1:st.km1,emoNC:!st.emo,rst:st.rst};
+document.querySelectorAll('[data-net]').forEach(e=>e.classList.toggle('on',!!N[e.dataset.net]));
+document.querySelectorAll('[data-st]').forEach(e=>{const v=!!C[e.dataset.st];e.classList.toggle('closed',v);e.classList.toggle('on',v)});
+[['h1',p24],['h2',erc],['h3',din],['h4',dc]].forEach(([k,v])=>$('#L_'+k).classList.toggle('on',v));
+document.querySelectorAll('[data-tg]').forEach(b=>{b.classList.toggle('on',!!st[b.dataset.tg]);b.setAttribute('aria-pressed',!!st[b.dataset.tg])});
+let s,d;
+if(!p24){s='全部斷電';d='請投入 Q1'}
+else if(st.fault){s='PS300 異常 · ERC = 0V';d='KM1 已釋放；清除異常後按 RESET'}
+else if(st.emo){s='EMO 按下';d='KM1 斷開、DIN1 Quick Stop；旋轉釋放 EMO 後按 RESET'}
+else if(!dc){s='24V / 邏輯 ON · DC Bus 無電';d='按 S1 RESET 讓 KM1 送電'}
+else if(!st.swEn){s='就緒 · DC Bus 326V';d='可由軟體 Enable 軸'}
+else{s='伺服 ON · X / Y 運轉中';d='按 EMO 測試停止'}
+$('#status').innerHTML=`${s}<small>${d}</small>`;
+$('#status').style.color=st.emo||st.fault?'#ff6a5e':run?'#5bff8a':'#ffd36a';
+}
+document.querySelectorAll('[data-tg]').forEach(b=>b.addEventListener('click',()=>{const k=b.dataset.tg;if(k=='swEn'&&!st.swEn&&!(st.km1&&!st.emo&&!st.fault))return;st[k]=!st[k];evalS()}));
+document.querySelectorAll('[data-pl]').forEach(b=>b.addEventListener('click',()=>{const k=b.dataset.pl;st[k]=true;evalS();setTimeout(()=>{st[k]=false;evalS()},300)}));
+const act={Q1:'q1',S0:'emo'};
+$('#sheets').addEventListener('click',e=>{const g=e.target.closest('[data-id]');if(!g)return;const id=g.dataset.id;
+document.querySelectorAll('.sel').forEach(x=>x.classList.remove('sel'));document.querySelectorAll(`[data-id="${id}"]`).forEach(x=>x.classList.add('sel'));
+$('#info').innerHTML=`<b>${id}</b>　${info[id]||''}${act[id]?'　<span style="color:var(--mute)">（再點一次可切換狀態，或用左側操作盤）</span>':''}`;
+if(act[id]&&g.dataset.clicked){st[act[id]]=!st[act[id]];evalS()}
+document.querySelectorAll('[data-clicked]').forEach(x=>delete x.dataset.clicked);g.dataset.clicked=1});
+
+/* ---------- panel layout (layout mm, plate 50..450 x 50..594) ---------- */
+const BX=10,BY=20,SX=600;
+const HD=[[250,75],[330,569]];
+const hdlF=(cx,cy)=>`<g class="pc k-ctl" data-pid="HDL">${[cx-60,cx+60].map(x=>`<rect x="${BX+x-8}" y="${BY+cy-8}" width="16" height="16" rx="2"/>`).join('')}<rect x="${BX+cx-68}" y="${BY+cy-6}" width="136" height="12" rx="6"/></g>`;
+const hdlS=cy=>`<g class="pc k-ctl" data-pid="HDL"><rect x="${SX+4}" y="${BY+cy-8}" width="32" height="16" rx="2"/><rect x="${SX+36}" y="${BY+cy-6}" width="10" height="12" rx="3"/></g>`;
+const P=[
+['DUCT',100,235,300,40,'線槽 40×60','','duct'],['DUCT',262,277,26,267,'線槽','','duct'],
+['X0',100,133,26,60,'X0','','term'],['Q1',132,118,36,90,'Q1','C13A','ac'],['KM1',174,120.5,45,85,'KM1','','ac'],
+['PS1',225,100,63,125,'PS1','WDR-240-24','dc'],['F',294,128,18,70,'F1 F2','','term'],['X1',318,133,40,60,'X1','24V','term'],['X2',364,133,36,60,'X2','','term'],
+['PSU',100,375,49.5,132,'PS300','','etel'],['CX',152,375,49.5,132,'CTRL-X','','etel'],['CY',204,375,49.5,132,'CTRL-Y','','etel'],
+['CU',100,507,154,37,'ETEL 冷卻單元','','etel'],
+['X10',296,390,46,60,'X10','','term'],['X20',348,390,46,60,'X20','','term'],['PEB',296,468,60,32,'PE','','term'],['SHD',296,516,104,22,'屏蔽夾條','','term']];
+const prc=([id,x,y,w,h,t,s,k],ox,oy)=>{const X=ox+x,Y=oy+y,vt=w<70&&h>w;const cx=X+w/2,cy=Y+h/2;
+const txt=vt?`<text transform="rotate(-90 ${cx} ${cy})" x="${cx}" y="${cy+5}">${t}${s?' '+s:''}</text>`:`<text x="${cx}" y="${cy+(s?-2:5)}">${t}</text>${s?`<text class="s" x="${cx}" y="${cy+14}">${s}</text>`:''}`;
+return `<g class="pc k-${k}" data-pid="${id}"><rect x="${X}" y="${Y}" width="${w}" height="${h}" rx="2"/>${txt}</g>`};
+const dimH=(x1,x2,y,t)=>`<line class="dim" x1="${x1}" y1="${y}" x2="${x2}" y2="${y}"/><line class="dim" x1="${x1}" y1="${y-6}" x2="${x1}" y2="${y+6}"/><line class="dim" x1="${x2}" y1="${y-6}" x2="${x2}" y2="${y+6}"/><text class="dimt" x="${(x1+x2)/2}" y="${y-6}">${t}</text>`;
+const dimV=(x,y1,y2,t)=>`<line class="dim" x1="${x}" y1="${y1}" x2="${x}" y2="${y2}"/><line class="dim" x1="${x-6}" y1="${y1}" x2="${x+6}" y2="${y1}"/><line class="dim" x1="${x-6}" y1="${y2}" x2="${x+6}" y2="${y2}"/><text class="dimt" transform="rotate(-90 ${x-8} ${(y1+y2)/2})" x="${x-8}" y="${(y1+y2)/2}">${t}</text>`;
+const SV=[['PS1',100,125,114,'PS1 113.5（上排最深）','dc'],['CX',375,169,217,'ETEL 217（含接頭）','etel']];
+$('#pnlSvg').innerHTML=`<defs><pattern id="hatch" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="8" height="8" fill="var(--paper)"/><line x1="0" y1="0" x2="0" y2="8" stroke="var(--grid)" stroke-width="4"/></pattern></defs>
+<text class="tt" x="${BX}" y="36" style="font-size:22px">正視圖（背板 400 × 544 × 2 mm）</text><text class="tt" x="${SX-20}" y="36" style="font-size:22px">側視圖</text>
+<rect x="${BX+50}" y="${BY+50}" width="400" height="544" fill="none" stroke="var(--line)" stroke-width="2.5"/>
+<rect x="${BX+100}" y="${BY+100}" width="300" height="444" fill="none" stroke="var(--mute)" stroke-dasharray="3 5"/>
+${[[70,70],[430,70],[70,574],[430,574]].map(([x,y])=>`<circle cx="${BX+x}" cy="${BY+y}" r="5" fill="none" stroke="var(--line)" stroke-width="1.4"/>`).join('')}
+<rect class="clr" x="${BX+100}" y="${BY+277}" width="154" height="98"/><text class="dimt" x="${BX+177}" y="${BY+322}">通風淨空</text><text class="dimt" x="${BX+177}" y="${BY+340}">100 mm</text>
+<rect class="clr" x="${BX+100}" y="${BY+544}" width="154" height="50"/><text class="dimt" x="${BX+177}" y="${BY+567}">進風 50 mm</text><text class="dimt" x="${BX+177}" y="${BY+584}">下方勿遮擋</text>${HD.map(([x,y])=>hdlF(x,y)).join(``)}
+${[[163,100,400],[420,296,400]].map(([y,a,b])=>`<line class="rail" x1="${BX+a}" y1="${BY+y}" x2="${BX+b}" y2="${BY+y}"/>`).join('')}
+${P.map(p=>prc(p,BX,BY)).join('')}
+${dimH(BX+50,BX+450,BY+624,'400')}${dimV(BX+34,BY+50,BY+594,'544')}
+${dimH(BX+50,BX+100,BY+40,'50')}${dimH(BX+100,BX+400,BY+40,'300')}${dimV(BX+430,BY+100,BY+544,'444')}
+<rect x="${SX}" y="${BY+50}" width="4" height="544" fill="var(--line)"/>${HD.map(([,y])=>hdlS(y)).join(``)}
+${SV.map(([id,y,h,d,t,k])=>`<g class="pc k-${k}" data-pid="${id}"><rect x="${SX+4}" y="${BY+y}" width="${d}" height="${h}" rx="2"/><text class="s" x="${d>150?SX+4+d/2:SX+10+d}" y="${BY+y+h/2+4}" style="font-size:12px;text-anchor:${d>150?'middle':'start'}">${t}</text></g>`).join('')}
+<line class="dim" x1="${SX+300}" y1="${BY+50}" x2="${SX+300}" y2="${BY+594}" style="stroke-dasharray:6 4"/>
+${dimH(SX,SX+300,BY+624,'安裝深度 300')}`;
+const PI={DUCT:'線槽 40 W × 60 H（開槽式）。',X0:'X0 進線端子 L、N、PE。',Q1:'Q1 2P C13A（GMB632PC13，36 mm）。',KM1:'KM1 LC1D18BL（45 mm），ERC 直接驅動線圈。',
+PS1:'PS1 Mean Well WDR-240-24：63 × 125.2 × 113.5 mm，24V 10A。',F:'F1 6.3A T（ETEL 邏輯）、F2 2A（EMO / DIN1）保險絲端子。',X1:'X1：+24V / 0V 分配，0V 單點接 PE。',
+X2:'X2 EMO 盒端子：1–2 S0 11-12、3–4 S1 RESET、5–6 S0 21-22、7 PE。',PSU:'ACCURET PS300：49.5 × 132（含冷卻單元 169）× 217 mm。',CX:'CTRL-X：49.5 × 132 × 217 mm。',CY:'CTRL-Y：同上。',
+CU:'ETEL 冷卻單元：由下往上吹風，背板必須直立安裝。上方留 100 mm 到線槽；背板下緣只剩 50 mm，電盤下方 100 mm 內不可擋住進風。',HDL:'把手 × 2：鋁合金 U 型把手，孔距 120 mm、高 42 mm、M6（Misumi / Elesa 同級品），握把下淨空約 32 mm。上把手置中；下把手往右偏 80 mm，避開 ETEL 冷卻單元進風。',X10:'X 軸馬達分岔端子。',X20:'Y 軸馬達分岔端子。',PEB:'PE 匯流排。',SHD:'EMC 屏蔽夾條，馬達與編碼器線屏蔽 360° 接背板。'};
+$('#pnlSvg').addEventListener('click',e=>{const g=e.target.closest('[data-pid]');if(!g)return;document.querySelectorAll('.pc.sel').forEach(x=>x.classList.remove('sel'));document.querySelectorAll(`[data-pid="${g.dataset.pid}"]`).forEach(x=>x.classList.add('sel'));$('#pinfo').innerHTML=`<b>${g.dataset.pid}</b>　${PI[g.dataset.pid]||''}`});
+const term=[['X0','L、N、PE','進線 → Q1'],['X1','+24V 1–4、0V 5–8','24V 分配；0V 單點接 PE'],['X2','1–2 S0 11-12、3–4 S1 RESET、5–6 S0 21-22、7 PE','機台 EMO 盒電纜'],['X10','PH1–PH3 各 1 進 2 出 + PE','CTRL-X X12 → X1、X2'],['X20','同上','CTRL-Y X12 → Y1、Y2']];
+$('#pnlDoc').innerHTML=`<h2>配置原則</h2><ul>
+<li>元件區 300 × 444 mm，四周各留 50 mm，背板 400 × 544 mm，安裝深度至少 300 mm（ETEL 217 mm + 接頭電纜彎曲）。</li><li>上下留白各裝一支 U 型把手（孔距 120 mm、高 42 mm、M6），方便搬運與掛上機台；下把手偏右，避開 ETEL 冷卻單元進風。</li>
+<li>上排：進線、Q1、KM1、WDR-240-24、保險絲與端子；中間一條線槽；下排 ETEL 三台模組，上方保留 100 mm 通風；下方只剩 50 mm 背板留白，電盤裝進機台時下方 100 mm 內不可擋住進風；右側為馬達分岔端子與屏蔽夾條。</li>
+<li>背板必須直立安裝（ETEL 冷卻方向由下往上）。裸板沒有門，端子用指觸保護型，Q1–KM1 與 DC Bus 接頭區加透明護蓋，電盤裝在機台內需工具才能打開的位置。</li></ul>
+<h2>端子台分配</h2>${tbl(['端子台','端子','說明'],term)}`;
+
+/* ---------- tabs ---------- */
+function show(v){if(!sheets.some(s=>s[0]==v))v='s1';
+document.querySelectorAll('#tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.v==v));
+document.querySelectorAll('.view').forEach(x=>x.classList.toggle('act',x.id=='v-'+v));
+$('#drawWrap').style.display=(v=='notes'||v=='panel')?'none':'grid';}
+$('#tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(b){location.hash=b.dataset.v;show(b.dataset.v)}});
+addEventListener('hashchange',()=>show(location.hash.slice(1)));
+show(location.hash.slice(1));evalS();
+}
+</script>
+</body>
+</html>

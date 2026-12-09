@@ -1,0 +1,469 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>PlanB 配線圖</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f2f3f5,#14171b);--card:light-dark(#fff,#1e2227);--ink:light-dark(#1b1f24,#e7eaee);--mute:light-dark(#5d6670,#9aa4ae);--line:light-dark(#d9dde2,#343a41);--acc:light-dark(#1f6fd1,#4d95ec);--sel:#f2b705;--stage:light-dark(#eef0f3,#1a1d21)}
+*{box-sizing:border-box}
+body{margin:0;font:15px/1.55 system-ui,-apple-system,"Segoe UI","PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif;background:var(--bg);color:var(--ink);-webkit-text-size-adjust:100%}
+header{padding:14px 16px 8px;max-width:1180px;margin:auto}
+h1{font-size:20px;margin:0 0 4px;line-height:1.3;text-wrap:balance}
+header p{margin:0;color:var(--mute);font-size:13px}
+main{max-width:1180px;margin:auto;padding:0 12px 28px}
+.tabs{display:flex;gap:6px;overflow-x:auto;padding:4px 0 10px;scrollbar-width:none}
+.tabs::-webkit-scrollbar{display:none}
+.tabs button,.bar button,.chips button,.zoom button{font:inherit;cursor:pointer;color:var(--ink);background:var(--card);border:1px solid var(--line)}
+.tabs button{flex:none;font-size:15px;font-weight:600;padding:8px 16px;border-radius:10px;min-height:42px}
+.tabs button[aria-selected=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.view{display:none}.view.act{display:block}
+.stage{position:relative;background:var(--stage);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+#gl,#svg2{display:block;width:100%;height:min(64vh,640px);touch-action:none;-webkit-user-select:none;user-select:none}
+#ov{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none}
+.hint{position:absolute;left:8px;bottom:8px;font-size:11px;color:var(--mute);pointer-events:none;background:color-mix(in srgb,var(--card) 82%,transparent);padding:2px 7px;border-radius:6px}
+.zoom{position:absolute;right:8px;top:8px;display:flex;flex-direction:column;gap:6px}
+.zoom button{width:40px;height:40px;border-radius:10px;font-size:20px;line-height:1;display:grid;place-items:center}
+.bar{display:flex;gap:6px;overflow-x:auto;padding:10px 0 4px;scrollbar-width:none}
+.bar::-webkit-scrollbar{display:none}
+.bar button{flex:none;font-size:14px;padding:8px 14px;border-radius:999px;min-height:40px}
+.bar button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#fff}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.chips button{font-size:13px;padding:6px 10px;border-radius:8px;display:flex;align-items:center;gap:6px;min-height:36px}
+.chips i{width:14px;height:5px;border-radius:3px;display:inline-block}
+.chips button[aria-pressed=false]{opacity:.45;text-decoration:line-through}
+.info{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;min-height:70px;margin-top:8px}
+.info b{font-size:16px}
+.info .m{color:var(--acc);font-size:13px;margin:2px 0}
+.info .d{font-size:14px}
+.info .sw{display:inline-block;width:22px;height:8px;border-radius:4px;vertical-align:middle;margin-right:4px;border:1px solid rgba(0,0,0,.3)}
+h2{font-size:16px;margin:20px 0 8px}
+.scroll{overflow-x:auto;border:1px solid var(--line);border-radius:12px;background:var(--card)}
+table{width:100%;border-collapse:collapse;font-size:13px}
+td,th{padding:7px 9px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+tr:last-child td{border-bottom:0}
+th{color:var(--mute);font-weight:600;white-space:nowrap;position:sticky;top:0;background:var(--card)}
+#wtab tbody tr{cursor:pointer}
+#wtab tbody tr.hl{background:color-mix(in srgb,var(--sel) 22%,transparent)}
+td.n{font-variant-numeric:tabular-nums;white-space:nowrap}
+.note{font-size:12px;color:var(--mute);margin-top:10px}
+.warn{font-size:13px;background:color-mix(in srgb,var(--sel) 14%,var(--card));border:1px solid color-mix(in srgb,var(--sel) 45%,var(--line));border-radius:10px;padding:10px 12px;margin-top:12px}
+a{color:var(--acc)}
+#svg2 .w,#svg2 .wl{cursor:pointer}
+#svg2.dim .w:not(.hl){opacity:.12}
+#svg2.dim .wl:not(.hl){opacity:.1}
+#svg2 .hide{display:none}
+#svg2 text{font-family:system-ui,-apple-system,"Segoe UI","PingFang TC","Microsoft JhengHei",sans-serif;paint-order:stroke;stroke-linejoin:round}
+#svg2 [data-c]{cursor:pointer}
+#svg2 .csel{stroke:#f2b705!important;stroke-width:1.2!important}
+@media(min-width:960px){#gl,#svg2{height:680px}}
+@media(max-width:600px){table.stack thead{display:none}table.stack tr{display:block;border-bottom:1px solid var(--line);padding:6px 0}table.stack td{display:flex;gap:10px;border:0;padding:3px 10px}table.stack td::before{content:attr(data-l);color:var(--mute);min-width:64px;flex:none}}
+</style>
+</head>
+<body>
+<header>
+<h1>PlanB 盤內配線圖（2D / 3D）</h1>
+<p>XY-PB-001 Rev A · 背板 400 × 544 mm · 每條線都有線號、起訖端子、線徑、顏色與建議裁線長。<a href="../planb/">PlanB 電路圖</a> · <a href="../planb3d/">3D 配盤圖</a> · <a href="../machine/">整機 3D</a></p>
+</header>
+<main>
+<nav class="tabs" role="tablist" id="tabs">
+<button role="tab" data-t="v2d" aria-selected="true">2D 配線圖</button><button role="tab" data-t="v3d" aria-selected="false">3D 配線圖</button><button role="tab" data-t="vtab" aria-selected="false">線號表</button>
+</nav>
+<section class="view act" id="v2d">
+<div class="stage"><svg id="svg2" preserveAspectRatio="xMidYMid meet" aria-label="2D 盤內配線圖"></svg>
+<div class="zoom"><button id="zin" aria-label="放大">＋</button><button id="zout" aria-label="縮小">－</button><button id="zfit" aria-label="全圖">⤢</button></div>
+<div class="hint">拖曳平移 · 雙指縮放 · 點線看線號</div></div>
+</section>
+<section class="view" id="v3d">
+<div class="stage"><canvas id="gl" aria-label="3D 盤內配線，可拖曳旋轉"></canvas><canvas id="ov"></canvas><div class="hint">單指旋轉 · 雙指縮放 / 平移 · 點線或元件</div></div>
+<div class="bar" id="views">
+<button data-v="iso" aria-pressed="true">立體</button><button data-v="front" aria-pressed="false">正面</button><button data-v="top" aria-pressed="false">上排特寫</button><button data-v="etel" aria-pressed="false">ETEL 特寫</button><button data-v="bot" aria-pressed="false">出線區</button><button id="lidBtn" aria-pressed="false">線槽蓋</button><button id="lblBtn" aria-pressed="true">標籤</button>
+</div>
+</section>
+<section class="view" id="vtab">
+<h2>線號表</h2>
+<div class="scroll"><table class="stack" id="wtab"></table></div>
+<h2>線材用量（含裁線餘量）</h2>
+<div class="scroll"><table class="stack" id="ttab"></table></div>
+<h2>跨接片與附件</h2>
+<div class="scroll"><table class="stack" id="atab"></table></div>
+</section>
+<div id="flt"><div class="chips" id="chips"></div></div>
+<div class="info" id="info"><b>點選一條線</b><div class="d">會顯示線號、起訖端子、線徑、顏色與裁線長，其他線變淡。點元件會標出接到它的所有線。</div></div>
+<div class="warn"><b>配線原則：</b> 上排元件（X0、Q1、KM1、PS1、F、X1、X2）的下端線都進水平線槽；Q1 → KM1 / PS1 與 X1 → F1 / F2 是元件上方的短跨線。ETEL 前面板接頭的線從模組上方繞下。外部電纜（市電、EMO 盒、4 條馬達、2 條編碼器、TransnET）都從背板下方出盤，馬達與編碼器電纜的屏蔽層在屏蔽夾 360° 接地。線長為依 3D 路徑計算的估計值，下料前請實際量測。</div>
+<p class="note">端子位置依元件型錄外形簡化；ETEL 接頭腳位依 ACCURET+ 300 Hardware Manual，實機為前一代 EA-P2M-300-07/15A，配線前請對照面板標示。KM1 線圈需加突波抑制模組（LC1D 用 LAD4DDL 或二極體）。</p>
+</main>
+<script>
+{
+const $=id=>document.getElementById(id);
+const PH=650;
+/* =====================================================================
+   1. PANEL MODEL (mm; x right, y up, z out of plate)
+   ===================================================================== */
+const boxes=[];
+const bx=(id,x0,y0,z0,x1,y1,z1,c)=>{const b={id,mn:[x0,y0,z0],mx:[x1,y1,z1],c,dec:[]};boxes.push(b);return b};
+const Lb=(id,lx,ly,w,h,z0,d,c)=>bx(id,lx,PH-ly-h,z0,lx+w,PH-ly,z0+d,c);
+const dF=(b,x0,y0,x1,y1,c)=>{const z=b.mx[2];b.dec.push({f:4,c,p:[[x0,y0,z],[x1,y0,z],[x1,y1,z],[x0,y1,z]]})};
+const dFc=(b,cx,cy,r,c,n=12)=>{const z=b.mx[2],p=[];for(let i=0;i<n;i++){const a=i/n*Math.PI*2;p.push([cx+r*Math.cos(a),cy+r*Math.sin(a),z])}b.dec.push({f:4,c,p})};
+const dT=(b,x0,z0,x1,z1,c)=>{const y=b.mx[1];b.dec.push({f:2,c,p:[[x0,y,z0],[x1,y,z0],[x1,y,z1],[x0,y,z1]]})};
+const dB=(b,x0,z0,x1,z1,c)=>{const y=b.mn[1];b.dec.push({f:3,c,p:[[x0,y,z0],[x1,y,z0],[x1,y,z1],[x0,y,z1]]})};
+const dX=(b,s,y0,z0,y1,z1,c)=>{const x=s>0?b.mx[0]:b.mn[0];b.dec.push({f:s>0?0:1,c,p:[[x,y0,z0],[x,y1,z0],[x,y1,z1],[x,y0,z1]]})};
+const COL={plate:'#c3c7cc',rail:'#b1b6bc',duct:'#8f969d',lid:'#a7adb4',term:'#bfc4ca',blue:'#2f6fd1',pe:'#55a02a',white:'#eceef0',km:'#d5d8db',psu:'#c1c5c9',alu:'#a3abb4',etel:'#2b2f34',cool:'#2a2d31',green:'#2f8f55',brass:'#c99b48',dark:'#2a2e33',hole:'#3a3f45',steel:'#cdd1d5',hdl:'#2b2e33'};
+const TX=(lx,w,n,i)=>lx+(i-1)*w/n+w/n/2-0.25;
+const X0t=i=>TX(100,26,5,i),X1t=i=>TX(318,40,8,i),X2t=i=>TX(364,36,7,i),X10t=i=>TX(296,46,9,i),X20t=i=>TX(348,46,9,i);
+
+const plate=bx('PLATE',50,56,0,450,600,2,COL.plate);
+[[70,76],[430,76],[70,580],[430,580]].forEach(([x,y])=>dFc(plate,x,y,5,COL.hole,16));
+const handle=(cx,cy)=>{[cx-60,cx+60].forEach(x=>bx('HDL',x-8,cy-8,2,x+8,cy+8,34,COL.hdl));const g=bx('HDL',cx-68,cy-6,34,cx+68,cy+6,44,COL.hdl);dFc(g,cx-60,cy,3.2,'#0e1012',10);dFc(g,cx+60,cy,3.2,'#0e1012',10)};
+handle(250,575);handle(330,81);
+const rail=(x0,x1,lyc)=>{const yc=PH-lyc,b=bx('RAIL',x0,yc-17.5,2,x1,yc+17.5,9.5,COL.rail);for(let x=x0+12;x<x1-10;x+=25)dF(b,x-7.5,yc-2.6,x+7.5,yc+2.6,'#7b8188')};
+rail(100,400,163);rail(296,400,420);
+/* ducts: base now, finger walls after the wires are known, lids optional */
+bx('DUCT',100,375,2,400,415,4,COL.duct);bx('DUCT',262,106,2,288,373,4,COL.duct);
+{const a=bx('LID',100,375,60,400,415,62,COL.lid),b=bx('LID',262,106,60,288,373,62,COL.lid);dF(a,102,379,398,411,'#b9bfc5');dF(b,264,108,286,371,'#b9bfc5')}
+const strip=(id,lx,ly,w,h,cols,d=45)=>{const bw=w/cols.length,y0=PH-ly-h,y1=PH-ly;cols.forEach((c,i)=>{const x0=lx+i*bw,b=bx(id,x0,y0,9.5,x0+bw-0.5,y1,9.5+d,c),cx=x0+bw/2-0.25;
+dFc(b,cx,y1-9,Math.min(1.9,bw/3),'#2b2f34',10);dFc(b,cx,y0+9,Math.min(1.9,bw/3),'#2b2f34',10);dF(b,x0+0.8,y0+h/2-6,x0+bw-1.3,y0+h/2+6,'#f4f5f6');if(c===COL.pe)dF(b,x0+0.8,y0+h/2+8,x0+bw-1.3,y0+h/2+11,'#e8d22a')})};
+const t=COL.term,bl=COL.blue,pe=COL.pe;
+strip('X0',100,133,26,60,[t,t,bl,bl,pe]);
+strip('X1',318,133,40,60,[t,t,t,t,bl,bl,bl,bl]);
+strip('X2',364,133,36,60,[t,t,t,t,t,t,pe]);
+strip('X10',296,390,46,60,[t,t,t,t,t,t,t,t,pe]);
+strip('X20',348,390,46,60,[t,t,t,t,t,t,t,t,pe]);
+{const x0=132,x1=168,y0=442,y1=532,b=bx('Q1',x0,y0,9.5,x1,y1,54.5,COL.white);
+[x0+9,x1-9].forEach(x=>{dFc(b,x,y1-9,3,'#40454b');dFc(b,x,y0+9,3,'#40454b')});
+const m=bx('Q1',x0,y0+22,54.5,x1,y1-22,77,COL.white);dF(m,x0+4,y0+25,x1-4,y0+30,'#1f6fd1');dF(m,x0+5,y1-30,x1-5,y1-26,'#9aa0a6');
+bx('Q1',x0+11,489,77,x1-11,503,89,COL.dark);}
+{const x0=174,x1=219,y0=444.5,y1=529.5,b=bx('KM1',x0,y0,9.5,x1,y1,55,COL.km);
+[182,192,202,212].forEach(x=>{dFc(b,x,y1-7,2.4,'#40454b');dFc(b,x,y0+7,2.4,'#40454b')});
+const f=bx('KM1',x0+3,y0+16,55,x1-3,y1-16,95.5,'#e7e9eb');dF(f,x0+14,480,x1-14,494,'#3a3f45');dF(f,x0+8,y1-24,x1-8,y1-19,'#2b5fb3');}
+{const x0=225,x1=288,y0=425,y1=550.2,b=bx('PS1',x0,y0,9.5,x1,y1,123,COL.psu);
+dF(b,x0+4,y1-14,x1-4,y1-3,'#2f3439');[236,246,262].forEach(x=>dFc(b,x,y1-8.5,2,'#a3a9af',8));
+dF(b,x0+4,y0+3,x1-4,y0+14,'#2f3439');[240,250,266,276].forEach(x=>dFc(b,x,y0+8.5,2,'#a3a9af',8));
+dF(b,x0+6,y0+40,x1-6,y0+82,'#eceef0');dF(b,x0+6,y0+74,x1-6,y0+82,'#1f6fd1');dFc(b,x1-10,y1-22,1.8,'#39d36f',8);
+for(let z=25;z<115;z+=7){dX(b,1,y0+20,z,y1-20,z+3,'#979da3');dX(b,-1,y0+20,z,y1-20,z+3,'#979da3');dT(b,x0+6,z,x1-6,z+3,'#979da3')}}
+[294,303.2].forEach(x=>{const b=bx('F',x,452,9.5,x+8.6,522,64.5,COL.term);dF(b,x+0.8,468,x+7.8,506,'#24272b');dFc(b,x+4.3,513,1.8,'#2b2f34');dFc(b,x+4.3,461,1.8,'#2b2f34')});
+const etel=(id,x0,psu)=>{const x1=x0+49.5,y0=143,y1=275,cx=(x0+x1)/2;
+const body=bx(id,x0,y0,2,x1,y1,212,COL.alu);
+for(let z=16;z<206;z+=11){dX(body,1,y0+5,z,y1-5,z+3.5,'#8b949e');dX(body,-1,y0+5,z,y1-5,z+3.5,'#8b949e')}
+for(let z=24;z<172;z+=7)dT(body,x0+6,z,x1-6,z+3,'#69727c');
+const fp=bx(id,x0,y0,212,x1,y1,217,COL.etel);
+const tt=bx(id,x0+5,y1,178,x1-5,y1+9,210,COL.green);for(let x=x0+8;x<x1-9;x+=6)dT(tt,x,200,x+3.5,206,'#f08a24');
+const Z0=217,Z1=223;
+if(!psu){
+[[y1-24,y1-10],[y1-42,y1-28]].forEach(([a,b])=>{const r=bx(id,cx-8,a,Z0,cx+8,b,Z1,COL.steel);dF(r,cx-6,a+2,cx+6,b-4,'#16191c')});
+[[x0+6,x0+19],[x1-19,x1-6]].forEach(([a,b])=>[[y1-80,y1-50],[y1-114,y1-84]].forEach(([c,d])=>{const s=bx(id,a,c,Z0,b,d,Z1,COL.steel);dF(s,a+2.5,c+3,b-2.5,d-3,'#1d2024')}));
+dFc(fp,x0+7,y1-6,1.6,'#39d36f',8);dFc(fp,x0+12,y1-6,1.6,'#f2b705',8);
+bx('STO',x0+6,161,223,x0+19,191,231,'#c62828');
+}else{
+[[y1-28,y1-12],[y1-60,y1-36],[y1-92,y1-68]].forEach(([a,b])=>{const g=bx(id,x0+6,a,Z0,x1-6,b,Z1+3,COL.green);for(let x=x0+10;x<x1-10;x+=8)dF(g,x,a+3,x+4,b-3,'#1c5e37')});
+dFc(fp,x0+8,y1-6,1.6,'#39d36f',8);dFc(fp,x0+13,y1-6,1.6,'#39d36f',8);
+}
+const pl=bx(id,x0+6,y0+4,Z0,x1-6,y0+16,Z1+2,COL.green);for(let x=x0+9;x<x1-9;x+=6)dF(pl,x,y0+7,x+3,y0+13,'#1c5e37');
+const cu=bx('CU',x0,106,2,x1,143,200,COL.cool);for(let y=110;y<140;y+=5)dF(cu,x0+5,y,x1-5,y+2.2,'#4b5057');};
+etel('PSU',100,true);etel('CX',152,false);etel('CY',204,false);
+{const b=bx('PEB',296,160,12,356,172,22,COL.brass);for(let i=0;i<8;i++)dFc(b,302+7*i,166,2,'#6b5326',8);
+bx('PEB',300,160,2,310,172,12,'#b8362b');bx('PEB',342,160,2,352,172,12,'#b8362b');}
+{bx('SHD',296,118,2,400,128,10,COL.steel);for(let i=0;i<6;i++){const x=298+16*i,c=bx('SHD',x,113,10,x+14,133,22,'#e0e3e6');dF(c,x+3,121,x+11,125,'#555b61')}}
+const bridge=(xa,xb,c)=>bx('BR',xa-2,472,54.5,xb+2,476,57,c);
+bridge(X0t(1),X0t(2),'#c62828');bridge(X0t(3),X0t(4),'#1f5fbf');bridge(X1t(1),X1t(4),'#c62828');bridge(X1t(5),X1t(8),'#1f5fbf');bridge(X2t(2),X2t(3),'#8a8f96');
+
+/* =====================================================================
+   2. WIRES — every route is an orthogonal polyline of terminal-to-terminal points
+   ===================================================================== */
+const K={L:'#7b4a21',N:'#2f6fd1',PE:'#7cb342',P24:'#1f3c99',M0:'#8fb8ff',OR:'#f08a1c',RED:'#d32f2f',BLK:'#262626',MOT:'#e07b28',ENC:'#3f8f6a',ETH:'#1fa3b8',GRY:'#5f666d',EMOC:'#8a9199',ETELC:'#a9aeb4'};
+const GRP={ac:['AC 主電源',K.L],pe:['PE 接地',K.PE],dc:['24VDC',K.P24],bus:['DC Bus',K.RED],ctl:['EMO / 控制',K.OR],mot:['馬達',K.MOT],enc:['編碼器',K.ENC],com:['通訊',K.ETH]};
+const RMM={0.5:1,0.75:1.2,1:1.35,1.5:1.5,2.5:1.8,4:2.2};
+const CN={'#7b4a21':'棕','#2f6fd1':'藍','#7cb342':'黃綠','#1f3c99':'深藍','#8fb8ff':'藍白','#f08a1c':'橘','#d32f2f':'紅','#262626':'黑','#e07b28':'橘（拖鏈電纜）','#3f8f6a':'綠（原廠）','#1fa3b8':'青（工業網路線）','#5f666d':'灰','#8a9199':'灰','#a9aeb4':'灰（ETEL 原廠）'};
+const ALL=[];
+const wire=(no,g,from,to,ca,cb,mm,col,pts)=>{const w={no,g,from,to,ca,cb,mm,col,r:RMM[mm],pts:clean(pts),kind:'wire'};ALL.push(w);return w};
+const cable=(no,g,from,to,ca,cb,desc,col,r,pts)=>{const w={no,g,from,to,ca,cb,desc,col,r,pts:clean(pts),kind:'cable',kids:[]};ALL.push(w);return w};
+const kid=(p,no,g,to,cb,mm,col,pts)=>{const w={no,g,from:p.no+' 芯線',to,ca:p.ca==='—'?p.cb:p.ca,cb,mm,col,r:RMM[mm],pts:clean(pts),kind:'kid',parent:p};p.kids.push(w);ALL.push(w);return w};
+function clean(p){const o=[p[0]];for(let i=1;i<p.length;i++){const a=o[o.length-1],b=p[i];if(Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2])>1e-6)o.push(b)}return o}
+/* path helpers: TB = top-row terminal down into the horizontal duct; EF = ETEL front connector up to the duct */
+const TB=(x,yb,zt)=>(y,z)=>[[x,yb,zt],[x,412,zt],[x,412,z],[x,y,z]];
+const EF=(x,yt,zf,zface)=>(y,z)=>[[x,yt,zface],[x,yt,zf],[x,300,zf],[x,300,z],[x,y,z]];
+const via=(a,b,y,z)=>[...a(y,z),...b(y,z).reverse()];
+const fan=(e,tg,tz,dir)=>tg.map(([tx,ty],i)=>{const y=e[1]+dir*(2+2.4*i);return[[...e],[e[0],y,e[2]],[tx,y,e[2]],[tx,y,tz],[tx,ty,tz]]});
+
+/* --- AC --- */
+const c901=cable('901','ac','市電 220VAC（機台）','X0:1 / 3 / 5','X0','X0','3G2.5 mm² 電源線，盤底經垂直線槽進入',K.GRY,5,[[270,56,52],[270,381,52],[115,381,52]]);
+{const f=fan([115,381,52],[[X0t(1),457],[X0t(3),457],[X0t(5),457]],42,1);
+kid(c901,'101','ac','X0:1（下）L','X0',2.5,K.L,f[0]);kid(c901,'102','ac','X0:3（下）N','X0',2.5,K.N,f[1]);kid(c901,'103','pe','X0:5（下）PE','X0',2.5,K.PE,f[2]);}
+wire('104','ac','X0:2（下）','Q1 進線 L（下 1）','X0','Q1',2.5,K.L,[[X0t(2),457,42],[X0t(2),404,42],[141,404,42],[141,442,42]]);
+wire('105','ac','X0:4（下）','Q1 進線 N（下 3）','X0','Q1',2.5,K.N,[[X0t(4),457,47],[X0t(4),404,47],[159,404,47],[159,442,47]]);
+wire('106','ac','Q1 出線 L（上 2）','KM1:1','Q1','KM1',2.5,K.L,[[141,532,40],[141,540,40],[182,540,40],[182,529.5,40]]);
+wire('107','ac','Q1 出線 N（上 4）','KM1:3','Q1','KM1',2.5,K.N,[[159,532,46],[159,545,46],[192,545,46],[192,529.5,46]]);
+wire('108','ac','Q1 出線 L（上 2）','PS1:L','Q1','PS1',1.5,K.L,[[141,532,40],[141,558,40],[236,558,40],[236,558,112],[236,550.2,112]]);
+wire('109','ac','Q1 出線 N（上 4）','PS1:N','Q1','PS1',1.5,K.N,[[159,532,46],[159,562,46],[246,562,46],[246,562,112],[246,550.2,112]]);
+wire('110','ac','KM1:2','PS300 P01-2 L','KM1','PSU',2.5,K.L,via(TB(182,444.5,40),EF(124,227,238,226),391,24));
+wire('111','ac','KM1:4','PS300 P01-3 N','KM1','PSU',2.5,K.N,via(TB(192,444.5,46),EF(135,227,238,226),391,32));
+/* --- PE --- */
+wire('201','pe','X0:5（上）','PS1:FG','X0','PS1',1.5,K.PE,[[X0t(5),517,42],[X0t(5),566,42],[262,566,42],[262,566,112],[262,550.2,112]]);
+wire('202','pe','X0:5（下）','PE 匯流排 1','X0','PEB',4,K.PE,[...TB(X0t(5),457,47)(396,52),[279.5,396,52],[279.5,166,52],[279.5,166,30],[302,166,30],[302,166,22]]);
+wire('203','pe','PE 匯流排 2','PS300 P01-1 PE','PEB','PSU',2.5,K.PE,[[309,170,22],[309,170,30],[284,170,30],[284,170,45],[284,386,45],...EF(113,227,238,226)(386,45).reverse()]);
+wire('204','pe','X1:8（下）0V','PE 匯流排 3（0V 單點接地）','X1','PEB',1.5,K.PE,[...TB(X1t(8),457,46)(406,40),[266,406,40],[266,162,40],[266,162,30],[316,162,30],[316,162,22]]);
+/* --- 24VDC --- */
+wire('301','dc','PS1:+V（下）','X1:1（下）','PS1','X1',1.5,K.P24,[[240,425,112],[240,420,112],[240,420,26],[240,401,26],...TB(X1t(1),457,42)(401,26).reverse()]);
+wire('302','dc','PS1:−V（下）','X1:5（下）','PS1','X1',1.5,K.M0,[[266,425,112],[266,419,112],[266,419,34],[266,401,34],...TB(X1t(5),457,42)(401,34).reverse()]);
+wire('303','dc','X1:2（上）','F1（上）','X1','F',1,K.P24,[[X1t(2),517,42],[X1t(2),527,42],[298.3,527,42],[298.3,527,50],[298.3,522,50]]);
+wire('304','dc','X1:3（上）','F2（上）','X1','F',0.75,K.P24,[[X1t(3),517,42],[X1t(3),531,42],[307.5,531,42],[307.5,531,50],[307.5,522,50]]);
+wire('305','dc','F1（下）','PS300 P00-1 +24V','F','PSU',1,K.P24,via(TB(298.3,452,50),EF(109,255,232,226),401,10));
+wire('306','dc','X1:6（下）','PS300 P00-2 0V','X1','PSU',1,K.M0,via(TB(X1t(6),457,42),EF(117,255,232,226),401,18));
+cable('307','dc','PS300 P100','CTRL-X X100（IN）','PSU','CX','ETEL 原廠 4 芯：+24V / 0V / PS READY / PS OPEN',K.ETELC,3,[[124.75,284,186],[124.75,292,186],[160,292,186],[160,284,186]]);
+cable('308','dc','CTRL-X X100（OUT）','CTRL-Y X100（IN）','CX','CY','ETEL 原廠 4 芯菊鏈',K.ETELC,3,[[192,284,186],[192,292,186],[212,292,186],[212,284,186]]);
+/* --- DC Bus --- */
+wire('401','bus','PS300 P104 +Uz','CTRL-X X104-1 +Uz','PSU','CX',1.5,K.RED,[[118,195,226],[118,195,244],[118,308,244],[118,308,206],[167,308,206],[167,284,206]]);
+wire('402','bus','PS300 P104 −Uz','CTRL-X X104-2 −Uz','PSU','CX',1.5,K.BLK,[[130,195,226],[130,195,244],[130,312,244],[130,312,198],[177,312,198],[177,284,198]]);
+wire('403','bus','CTRL-X X104-1 +Uz','CTRL-Y X104-1 +Uz','CX','CY',1.5,K.RED,[[167,284,206],[167,298,206],[219,298,206],[219,284,206]]);
+wire('404','bus','CTRL-X X104-2 −Uz','CTRL-Y X104-2 −Uz','CX','CY',1.5,K.BLK,[[177,284,198],[177,302,198],[229,302,198],[229,284,198]]);
+/* --- EMO / control --- */
+wire('501','ctl','PS300 P00-4 ERC+','X2:1（下）→ S0 11','PSU','X2',0.75,K.OR,via(EF(133,255,232,226),TB(X2t(1),457,42),406,26));
+wire('502','ctl','PS300 P00-3 ERC−','KM1:A2','PSU','KM1',0.75,K.OR,via(EF(125,255,232,226),TB(212,444.5,45),406,34));
+wire('503','ctl','X2:3（下）S0 12 / S1','KM1:13（經 KM1 與 PS1 之間上繞）','X2','KM1',0.75,K.OR,[[X2t(3),457,42],[X2t(3),412,42],[X2t(3),412,18],[X2t(3),409,18],[222,409,18],[222,535,18],[202,535,18],[202,535,45],[202,529.5,45]]);
+wire('504','ctl','X2:4（下）S1','KM1:14','X2','KM1',0.75,K.OR,[[X2t(4),457,42],[X2t(4),412,42],[X2t(4),412,10],[X2t(4),409,10],[202,409,10],[202,412,10],[202,412,45],[202,444.5,45]]);
+wire('505','ctl','KM1:14','KM1:A1（自保跨接）','KM1','KM1',0.75,K.OR,[[202,444.5,52],[202,438,52],[222,438,52],[222,438,30],[222,538,30],[212,538,30],[212,538,52],[212,529.5,52]]);
+wire('506','ctl','F2（下）','X2:5（下）→ S0 21','F','X2',0.75,K.OR,[[307.5,452,50],[307.5,412,50],[307.5,412,26],[307.5,409,26],[X2t(5),409,26],[X2t(5),412,26],[X2t(5),412,42],[X2t(5),457,42]]);
+wire('507','ctl','X2:6（下）S0 22','CTRL-X X11-9 DIN1','X2','CX',0.5,K.OR,via(TB(X2t(6),457,42),EF(186,210,232,223),396,18));
+wire('508','ctl','X2:6（下）S0 22','CTRL-Y X11-9 DIN1','X2','CY',0.5,K.OR,via(TB(X2t(6),457,42),EF(238,210,232,223),396,26));
+wire('509','ctl','X1:7（下）0V','CTRL-X X11-3 GND','X1','CX',0.5,K.M0,via(TB(X1t(7),457,42),EF(192,210,236,223),396,34));
+wire('510','ctl','X1:8（下）0V','CTRL-Y X11-3 GND','X1','CY',0.5,K.M0,via(TB(X1t(8),457,42),EF(244,210,236,223),396,42));
+const c902=cable('902','ctl','機台 EMO 盒','X2:1–7（上）','—','X2','7 × 0.75 mm² 控制電纜，盤底進入、由線槽右端上繞到 X2 上端',K.EMOC,4,[[282,56,30],[282,386,30],[408,386,30],[408,540,30]]);
+{const lab=['S0 11','S0 12','S1 進','S1 出','S0 21','S0 22','PE'];fan([408,540,30],[1,2,3,4,5,6,7].map(i=>[X2t(i),517]),42,-1).forEach((p,i)=>kid(c902,'902-'+(i+1),i===6?'pe':'ctl',`X2:${i+1}（上）${lab[i]}`,'X2',0.75,i===6?K.PE:K.BLK,p))}
+/* --- motors --- */
+const ph=['PH1','PH2','PH3','PE'];
+const motIn=(no,ca,cb,x0,xt,yExit,zl,ex,laneY,tTop)=>{const c=cable(no,'mot',`${ca==='CX'?'CTRL-X':'CTRL-Y'} X12`,`${cb}（上）`,ca,cb,'ETEL 馬達線 4G1.5 屏蔽，控制器端 X12 插頭',K.MOT,4,[[x0,153,225],[x0,153,254],[x0,300,254],[x0,300,zl],[x0,laneY,zl],[xt,laneY,zl],[xt,yExit,zl],[ex,yExit,zl],[ex,yExit-8,zl]]);
+fan([ex,yExit-8,zl],tTop.map(x=>[x,260]),42,-1).forEach((p,i)=>kid(c,`${no}-${ph[i]}`,i===3?'pe':'mot',`${cb}:${[1,2,3,9][i]}（上）${ph[i]}`,cb,1.5,i===3?K.PE:K.BLK,p));};
+motIn('601','CX','X10',176,275,282,12,310,386,[1,2,3,9].map(X10t));
+motIn('602','CY','X20',228,280,290,22,362,381,[1,2,3,9].map(X20t));
+const motOut=(no,name,cb,x,z,tg)=>{const c=cable(no,'mot',`${cb}（下）`,name,cb,'—','馬達動力電纜 4G1.5 屏蔽，屏蔽夾 360° 接地後出盤',K.MOT,4.5,[[x,186,z],[x,140,z],[x,140,16],[x,56,16]]);
+fan([x,186,z],tg.map(xx=>[xx,200]),42,1).forEach((p,i)=>kid(c,`${no}-${ph[i]}`,i===3?'pe':'mot',`${cb}:${[1,2,3,9][i]}（下）${ph[i]}`,cb,1.5,i===3?K.PE:K.BLK,p));};
+motOut('603','X1 馬達 ILM03','X10',305,40,[1,2,3,9].map(X10t));
+motOut('604','X2 馬達 ILM03','X10',321,48,[1,2,3,9].map(X10t));
+motOut('605','Y1 馬達 ILM06','X20',337,40,[1,2,3,9].map(X20t));
+motOut('606','Y2 馬達 ILM06','X20',353,48,[1,2,3,9].map(X20t));
+/* --- encoder / comms --- */
+cable('701','enc','2D 編碼器 X 通道','CTRL-X X10（D-sub）','—','CX','原廠編碼器電纜（1Vpp），勿延長；屏蔽夾接地',K.ENC,3.5,[[369,56,16],[369,140,16],[369,140,246],[164.5,140,246],[164.5,210,246],[164.5,210,223]]);
+cable('702','enc','2D 編碼器 Y 通道','CTRL-Y X10（D-sub）','—','CY','原廠編碼器電纜（1Vpp），勿延長；屏蔽夾接地',K.ENC,3.5,[[385,56,16],[385,148,16],[385,148,240],[216.5,148,240],[216.5,210,240],[216.5,210,223]]);
+cable('801','com','CTRL-X TransnET','PC（ComET）','CX','—','工業網路線 CAT5e 屏蔽 RJ45',K.ETH,3,[[176.75,258,223],[176.75,258,272],[176.75,132,272],[402,132,272],[402,132,16],[402,56,16]]);
+cable('802','com','CTRL-X TransnET 2','CTRL-Y TransnET 1','CX','CY','RJ45 跳線 0.3 m',K.ETH,3,[[176.75,240,223],[176.75,240,262],[228.75,240,262],[228.75,258,262],[228.75,258,223]]);
+
+/* duct finger walls with openings where wires cross */
+{const segs=[];ALL.forEach(w=>{for(let i=0;i<w.pts.length-1;i++)segs.push([w.pts[i],w.pts[i+1],w.r])});
+const cutsY=(y0,y1,xa,xb)=>segs.filter(([p,q])=>p[0]===q[0]&&p[2]===q[2]&&Math.min(p[1],q[1])<y0+.5&&Math.max(p[1],q[1])>y1-.5&&p[0]>xa&&p[0]<xb&&p[2]>4&&p[2]<60).map(([p,,r])=>[p[0]-r-.6,p[0]+r+.6]);
+const cutsX=(x0,x1,ya,yb)=>segs.filter(([p,q])=>p[1]===q[1]&&p[2]===q[2]&&Math.min(p[0],q[0])<x0+.5&&Math.max(p[0],q[0])>x1-.5&&p[1]>ya&&p[1]<yb&&p[2]>4&&p[2]<60).map(([p,,r])=>[p[1]-r-.6,p[1]+r+.6]);
+const fingers=(a,b)=>{const o=[];for(let s=a;s<b;s+=12.5)o.push([s,Math.min(s+8,b)]);return o};
+const minus=(ivs,cuts)=>{let r=ivs;cuts.forEach(([c0,c1])=>{r=r.flatMap(([a,b])=>c1<=a||c0>=b?[[a,b]]:[[a,Math.min(b,c0)],[Math.max(a,c1),b]].filter(([u,v])=>v-u>.8))});return r};
+minus(fingers(100,400),cutsY(413,415,100,400)).forEach(([a,b])=>bx('DUCT',a,413,4,b,415,60,COL.duct));
+minus(fingers(100,400),[...cutsY(375,377,100,400),[262,288]]).forEach(([a,b])=>bx('DUCT',a,375,4,b,377,60,COL.duct));
+minus(fingers(106,373),cutsX(262,264,106,373)).forEach(([a,b])=>bx('DUCT',262,a,4,264,b,60,COL.duct));
+minus(fingers(106,373),cutsX(286,288,106,373)).forEach(([a,b])=>bx('DUCT',286,a,4,288,b,60,COL.duct));}
+
+const plen=p=>p.slice(1).reduce((s,q,i)=>s+Math.hypot(q[0]-p[i][0],q[1]-p[i][1],q[2]-p[i][2]),0);
+ALL.forEach((w,i)=>{w.i=i;w.len=plen(w.pts);w.cut=w.kind==='wire'?Math.ceil((w.len+60)/10)*10:w.kind==='kid'?Math.ceil((w.len+20)/10)*10:Math.ceil(w.len/10)*10});
+
+const INFO={PLATE:['背板','400 × 544 × 2 mm 鍍鋅鋼板','四周留白 50 mm，直立安裝。'],HDL:['把手 × 2','U 型把手，孔距 120 mm','上把手置中；下把手偏右，避開 ETEL 冷卻單元進風。'],RAIL:['TS35 導軌','35 × 7.5 mm',''],
+DUCT:['線槽','40 W × 60 H mm 開槽式','上排元件下端線、ETEL 前面板線、馬達線都經此；開口位置依實際出線位置剪開。'],X0:['X0 進線端子','1–2 L（跨接）· 3–4 N（跨接）· 5 PE','市電電纜接下端；X0:2 / X0:4 下端到 Q1 進線，X0:5 上端到 PS1 FG。'],
+Q1:['Q1 Breaker','2P C13A（GMB632PC13）','下端進線（1 / 3），上端出線（2 / 4）到 KM1 與 PS1。GMB632 可上下進線。'],KM1:['KM1 接觸器','LC1D18BL 24VDC','上端 1 / 3 進線、13 / A1；下端 2 / 4 出線到 PS300 P01、14 / A2。13–14 與 S1 並聯自保，14 跨接到 A1。線圈加突波抑制模組。'],
+PS1:['PS1 WDR-240-24','24V 10A','上端 L / N / FG 輸入，下端 +V / −V 輸出到 X1。'],F:['F1 / F2 保險絲端子','F1 6.3A T · F2 2A','上端由 X1 跨線供電；F1 下端 → PS300 P00-1，F2 下端 → X2:5（EMO 21）。'],
+X1:['X1 24V 分配端子','1–4 +24V（跨接）· 5–8 0V（跨接）','X1:8 下端同時接 PE 匯流排（0V 單點接地）與 CTRL-Y GND。'],X2:['X2 EMO 盒端子','1 S0-11 · 2 S0-12 · 3 S1 進 · 4 S1 出 · 5 S0-21 · 6 S0-22 · 7 PE','上端接 EMO 盒電纜，下端接盤內線；2–3 跨接。'],
+PSU:['ACCURET PS300','P01 AC · P00 24V / ERC · P104 DC Bus · P100 24V 菊鏈','P02 煞車電阻不接。'],CX:['CTRL-X','EA-P2M-300-07/15A','X104 DC Bus、X100 24V、X12 馬達、X10 編碼器、X11 DIN1、X103 STO bypass、TransnET。'],CY:['CTRL-Y','EA-P2M-300-07/15A','同 CTRL-X；X104 / X100 由 CTRL-X 菊鏈。'],
+CU:['ETEL 冷卻單元','',''],X10:['X10 X 軸馬達分岔端子','1 PH1 · 2 PH2 · 3 PH3 · 9 PE','上端接 CTRL-X X12 電纜；下端每個端子接 X1、X2 兩條馬達電纜（雙線壓接端子）。'],X20:['X20 Y 軸馬達分岔端子','1 PH1 · 2 PH2 · 3 PH3 · 9 PE','上端接 CTRL-Y X12；下端接 Y1、Y2 馬達。'],
+PEB:['PE 匯流排','1 X0 PE · 2 PS300 PE · 3 0V 接地','黃銅排，絕緣支柱。'],SHD:['屏蔽夾條','6 組：X1、X2、Y1、Y2 馬達，X、Y 編碼器','電纜剝開外被，屏蔽網 360° 夾住。'],BR:['跨接片','X0 1–2、3–4；X1 1–4、5–8；X2 2–3','插入式跨接片，取代端子間短線。'],STO:['X103 STO bypass 插頭','ETEL 原廠','STO 不使用時必裝，否則驅動器無法 Enable。'],LID:['線槽蓋','','']};
+INFO.LID=INFO.DUCT;
+const LBL={Q1:'Q1',KM1:'KM1',PS1:'PS1',F:'F1/F2',X0:'X0',X1:'X1',X2:'X2',PSU:'PS300',CX:'CTRL-X',CY:'CTRL-Y',X10:'X10',X20:'X20',PEB:'PE',SHD:'屏蔽夾'};
+const anc={};Object.keys(LBL).forEach(id=>{const bs=boxes.filter(b=>b.id===id),mn=[0,1,2].map(k=>Math.min(...bs.map(b=>b.mn[k]))),mx=[0,1,2].map(k=>Math.max(...bs.map(b=>b.mx[k])));anc[id]=[(mn[0]+mx[0])/2,(mn[1]+mx[1])/2,mx[2]+4]});
+
+/* =====================================================================
+   3. SHARED STATE
+   ===================================================================== */
+const show=Object.fromEntries(Object.keys(GRP).map(k=>[k,true]));
+let sel=null; /* {t:'w',w} | {t:'c',id} */
+const visW=w=>show[w.g]&&(!w.parent||show[w.parent.g]||true)&&(w.kind!=='kid'||show[w.g]);
+const related=w=>{if(!sel)return true;if(sel.t==='w'){const s=sel.w;return w===s||w.parent===s||s.parent===w||(s.parent&&w.parent===s.parent&&false)}return w.ca===sel.id||w.cb===sel.id||(w.parent&&(w.parent.ca===sel.id||w.parent.cb===sel.id))};
+const gname=g=>GRP[g][0];
+function infoWire(w){const p=w.parent;const sw=`<span class="sw" style="background:${w.col}"></span>`;
+if(w.kind==='cable')return`<b>${w.no} · ${gname(w.g)}電纜</b><div class="m">${w.from} → ${w.to}</div><div class="d">${sw}${w.desc}。盤內長度約 ${w.cut} mm。${w.kids.length?'芯線：'+w.kids.map(k=>`${k.no.split('-').pop()} → ${k.to}`).join('、'):''}</div>`;
+if(w.kind==='kid')return`<b>${w.no} · ${p.desc.split('，')[0]} 芯線</b><div class="m">${p.from} → ${w.to}</div><div class="d">${sw}${w.mm} mm² ${CN[w.col]||''}，壓接端子；剝外被後芯線長約 ${w.cut} mm。</div>`;
+return`<b>線號 ${w.no} · ${gname(w.g)}</b><div class="m">${w.from} → ${w.to}</div><div class="d">${sw}${w.mm} mm² ${CN[w.col]||''}　路徑 ${Math.round(w.len)} mm · 建議裁線 ${w.cut} mm（兩端各留 30 mm）</div>`}
+function setSel(s){sel=s;const I=$('info');
+if(!s)I.innerHTML='<b>點選一條線</b><div class="d">會顯示線號、起訖端子、線徑、顏色與裁線長，其他線變淡。點元件會標出接到它的所有線。</div>';
+else if(s.t==='w')I.innerHTML=infoWire(s.w);
+else{const d=INFO[s.id]||[s.id,'',''];const ws=ALL.filter(w=>w.kind!=='kid'&&(w.ca===s.id||w.cb===s.id));I.innerHTML=`<b>${d[0]}</b><div class="m">${d[1]}</div><div class="d">${d[2]}${ws.length?`<br>相關線號：${ws.map(w=>w.no).join('、')}`:''}</div>`}
+upd2D();need3=true;req3();updTable()}
+
+/* =====================================================================
+   4. 3D (WebGL)
+   ===================================================================== */
+const cv=$('gl'),ov=$('ov'),oc=ov.getContext('2d');
+const gl=cv.getContext('webgl',{antialias:true,alpha:false});
+const cam={yaw:.55,pitch:.28,dist:1150,tx:250,ty:330,tz:90};
+const VIEWS={iso:{yaw:.55,pitch:.28,dist:1150,tx:250,ty:330,tz:90},front:{yaw:0,pitch:0,dist:1100,tx:250,ty:328,tz:60},top:{yaw:.25,pitch:.35,dist:520,tx:250,ty:470,tz:60},etel:{yaw:.45,pitch:.2,dist:600,tx:185,ty:230,tz:150},bot:{yaw:.5,pitch:.25,dist:560,tx:330,ty:180,tz:70}};
+let W3=0,H3=0,DPR=1,C,R,U,F,f3,need3=true,lidOn=false,lbl3=true,triN=0,lineN=0;
+const sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],nrm=a=>{const l=Math.hypot(...a)||1;return a.map(v=>v/l)};
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const rgb=h=>{const n=parseInt(h.slice(1),16);return[(n>>16)/255,(n>>8&255)/255,(n&255)/255]};
+const mix=(a,b,k)=>a.map((v,i)=>v*(1-k)+b[i]*k);
+const FN=[[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]],FI=[[1,3,7,5],[0,4,6,2],[2,6,7,3],[0,1,5,4],[4,5,7,6],[0,2,3,1]],EDG=[[0,1],[2,3],[4,5],[6,7],[0,2],[1,3],[4,6],[5,7],[0,4],[1,5],[2,6],[3,7]];
+boxes.forEach(b=>{const[a0,a1,a2]=b.mn,[b0,b1,b2]=b.mx;b.V=[0,1,2,3,4,5,6,7].map(i=>[i&1?b0:a0,i&2?b1:a1,i&4?b2:a2])});
+let prog,aP,aN,aC,uM,uL,uF,tbuf,lbuf;
+if(gl){
+const VS='attribute vec3 p;attribute vec3 n;attribute vec3 c;uniform mat4 M;uniform vec3 L;uniform float fl;varying vec3 vc;void main(){gl_Position=M*vec4(p,1.0);float d=max(dot(n,L),0.0);float k=mix(0.5+0.52*d+0.08*abs(n.z),1.0,fl);vc=c*k;}';
+const FS='precision mediump float;varying vec3 vc;void main(){gl_FragColor=vec4(vc,1.0);}';
+const sh=(ty,s)=>{const o=gl.createShader(ty);gl.shaderSource(o,s);gl.compileShader(o);return o};
+prog=gl.createProgram();gl.attachShader(prog,sh(gl.VERTEX_SHADER,VS));gl.attachShader(prog,sh(gl.FRAGMENT_SHADER,FS));gl.linkProgram(prog);gl.useProgram(prog);
+aP=gl.getAttribLocation(prog,'p');aN=gl.getAttribLocation(prog,'n');aC=gl.getAttribLocation(prog,'c');uM=gl.getUniformLocation(prog,'M');uL=gl.getUniformLocation(prog,'L');uF=gl.getUniformLocation(prog,'fl');
+[aP,aN,aC].forEach(a=>gl.enableVertexAttribArray(a));tbuf=gl.createBuffer();lbuf=gl.createBuffer();gl.enable(gl.DEPTH_TEST);
+}else{$('v3d').querySelector('.stage').innerHTML='<p style="padding:20px">此裝置不支援 WebGL，請改看 2D 配線圖。</p>'}
+const YEL=rgb('#ffcf33'),GREYW=[.62,.65,.68];
+function build3(){
+const T=[],L=[];const P=(A,p,n,c)=>A.push(p[0],p[1],p[2],n[0],n[1],n[2],c[0],c[1],c[2]);
+const focusW=sel&&sel.t==='w'?sel.w:null,focusC=sel&&sel.t==='c'?sel.id:null;
+for(const b of boxes){if(b.id==='LID'&&!lidOn)continue;let c=rgb(b.c);
+const hot=(focusC&&(b.id===focusC||(focusC==='DUCT'&&b.id==='LID')))||(focusW&&(b.id===focusW.ca||b.id===focusW.cb||(focusW.parent&&(b.id===focusW.parent.ca||b.id===focusW.parent.cb))));
+if(hot)c=mix(c,YEL,.4);
+for(let k=0;k<6;k++){const q=FI[k].map(v=>b.V[v]),n=FN[k];[0,1,2,0,2,3].forEach(j=>P(T,q[j],n,c))}
+for(const d of b.dec){const n=FN[d.f],o=d.p.map(p=>[p[0]+n[0]*.15,p[1]+n[1]*.15,p[2]+n[2]*.15]);let dc=rgb(d.c);if(hot)dc=mix(dc,YEL,.4);for(let j=1;j<o.length-1;j++){P(T,o[0],n,dc);P(T,o[j],n,dc);P(T,o[j+1],n,dc)}}
+const ec=c.map(v=>v*.42);EDG.forEach(([a,e])=>{P(L,b.V[a],[0,0,1],ec);P(L,b.V[e],[0,0,1],ec)})}
+for(const w of ALL){if(!visW(w))continue;let c=rgb(w.col),r=w.r;
+if(sel){if(related(w)){if(focusW&&(w===focusW||w.parent===focusW)){c=mix(c,[1,1,1],.18);r*=1.18}}else c=mix(c,GREYW,.78)}
+tube(T,w.pts,r,c,w.kind==='cable'?10:8)}
+const ta=new Float32Array(T),la=new Float32Array(L);triN=ta.length/9;lineN=la.length/9;
+gl.bindBuffer(gl.ARRAY_BUFFER,tbuf);gl.bufferData(gl.ARRAY_BUFFER,ta,gl.STATIC_DRAW);gl.bindBuffer(gl.ARRAY_BUFFER,lbuf);gl.bufferData(gl.ARRAY_BUFFER,la,gl.STATIC_DRAW);
+function tube(A,pts,r,c,N){const n=pts.length;for(let i=0;i<n-1;i++){const p=pts[i],q=pts[i+1],d=sub(q,p),len=Math.hypot(...d),a=d.map(v=>v/len);
+const u=Math.abs(a[1])<.9?nrm(cross(a,[0,1,0])):[1,0,0],v=cross(a,u),e0=i>0?r*.97:0,e1=i<n-2?r*.97:0;
+const p0=p.map((x,k)=>x-a[k]*e0),p1=q.map((x,k)=>x+a[k]*e1);
+for(let s=0;s<N;s++){const t0=s/N*Math.PI*2,t1=(s+1)/N*Math.PI*2,n0=[0,1,2].map(k=>u[k]*Math.cos(t0)+v[k]*Math.sin(t0)),n1=[0,1,2].map(k=>u[k]*Math.cos(t1)+v[k]*Math.sin(t1));
+const A0=p0.map((x,k)=>x+n0[k]*r),B0=p1.map((x,k)=>x+n0[k]*r),A1=p0.map((x,k)=>x+n1[k]*r),B1=p1.map((x,k)=>x+n1[k]*r);
+P(A,A0,n0,c);P(A,B0,n0,c);P(A,B1,n1,c);P(A,A0,n0,c);P(A,B1,n1,c);P(A,A1,n1,c);
+if(i===0){const m=a.map(x=>-x);P(A,p0,m,c);P(A,A1,m,c);P(A,A0,m,c)}if(i===n-2){P(A,p1,a,c);P(A,B0,a,c);P(A,B1,a,c)}}}}
+}
+function setup3(){const cp=Math.cos(cam.pitch),sp=Math.sin(cam.pitch),dir=[cp*Math.sin(cam.yaw),sp,cp*Math.cos(cam.yaw)];
+C=[cam.tx+dir[0]*cam.dist,cam.ty+dir[1]*cam.dist,cam.tz+dir[2]*cam.dist];F=dir.map(v=>-v);R=nrm(cross(F,[0,1,0]));U=cross(R,F);f3=Math.min(W3*2.2,H3*1.55)}
+const proj3=p=>{const d=sub(p,C),z=Math.max(1,dot(d,F));return[W3/2+dot(d,R)*f3/z,H3/2-dot(d,U)*f3/z,z]};
+let raf3=false;const req3=()=>{if(!raf3){raf3=true;requestAnimationFrame(draw3)}};
+function draw3(){raf3=false;if(!gl||!W3||!$('v3d').classList.contains('act'))return;if(need3){build3();need3=false}setup3();
+const dk=matchMedia('(prefers-color-scheme: dark)').matches,bg=dk?[.11,.12,.14]:[.93,.94,.95];
+gl.viewport(0,0,cv.width,cv.height);gl.clearColor(...bg,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+const nr=20,fr=6000,A=(fr+nr)/(fr-nr),B=-2*fr*nr/(fr-nr),sx=2*f3/W3,sy=2*f3/H3;
+const rows=[[...R.map(v=>v*sx),-dot(R,C)*sx],[...U.map(v=>v*sy),-dot(U,C)*sy],[...F.map(v=>v*A),-dot(F,C)*A+B],[...F,-dot(F,C)]];
+const m=new Float32Array(16);for(let j=0;j<4;j++)for(let i=0;i<4;i++)m[j*4+i]=rows[i][j];
+gl.uniformMatrix4fv(uM,false,m);gl.uniform3fv(uL,nrm([-.35,.6,.72]));
+const bind=b=>{gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.vertexAttribPointer(aP,3,gl.FLOAT,false,36,0);gl.vertexAttribPointer(aN,3,gl.FLOAT,false,36,12);gl.vertexAttribPointer(aC,3,gl.FLOAT,false,36,24)};
+gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(1,1);gl.uniform1f(uF,0);bind(tbuf);gl.drawArrays(gl.TRIANGLES,0,triN);
+gl.disable(gl.POLYGON_OFFSET_FILL);gl.uniform1f(uF,1);bind(lbuf);gl.drawArrays(gl.LINES,0,lineN);
+/* overlay labels */
+oc.setTransform(DPR,0,0,DPR,0,0);oc.clearRect(0,0,W3,H3);oc.font='600 12px system-ui,-apple-system,"Segoe UI","PingFang TC","Microsoft JhengHei",sans-serif';oc.textAlign='center';oc.textBaseline='middle';
+const rects=[];const pill=(x,y,t,hot)=>{const w=oc.measureText(t).width+12,h=20,l=x-w/2,tp=y-h/2;if(l<2||tp<2||l+w>W3-2||tp+h>H3-2)return;if(rects.some(r=>l<r[2]+2&&l+w>r[0]-2&&tp<r[3]+2&&tp+h>r[1]-2))return;rects.push([l,tp,l+w,tp+h]);
+oc.beginPath();oc.roundRect(l,tp,w,h,6);oc.fillStyle=hot?'#f2b705':'rgba(22,26,31,.82)';oc.fill();oc.fillStyle=hot?'#1b1f24':'#fff';oc.fillText(t,x,y+.5)};
+if(sel&&sel.t==='w'){const w=sel.w,p=w.pts;let best=0,bi=0;for(let i=0;i<p.length-1;i++){const l=Math.hypot(...sub(p[i+1],p[i]));if(l>best){best=l;bi=i}}const q=proj3(p[bi].map((v,k)=>(v+p[bi+1][k])/2));pill(q[0],q[1]-16,w.no,true)}
+if(lbl3)for(const id of Object.keys(LBL)){const q=proj3(anc[id]);pill(q[0],q[1],LBL[id],sel&&sel.t==='c'&&sel.id===id)}}
+function resize3(){const r=cv.getBoundingClientRect();if(!r.width)return;DPR=Math.min(devicePixelRatio||1,2.5);W3=r.width;H3=r.height;cv.width=Math.round(W3*DPR);cv.height=Math.round(H3*DPR);ov.width=cv.width;ov.height=cv.height;req3()}
+new ResizeObserver(resize3).observe(cv);
+/* picking */
+function pick3(sx,sy){setup3();const d=nrm([0,1,2].map(k=>F[k]+(R[k]*(sx-W3/2)-U[k]*(sy-H3/2))/f3));
+const hit=(mn,mx)=>{let t0=-1e9,t1=1e9;for(let k=0;k<3;k++){if(Math.abs(d[k])<1e-9){if(C[k]<mn[k]||C[k]>mx[k])return null;continue}let a=(mn[k]-C[k])/d[k],b=(mx[k]-C[k])/d[k];if(a>b)[a,b]=[b,a];t0=Math.max(t0,a);t1=Math.min(t1,b);if(t0>t1)return null}return t0>0?t0:null};
+let best={t:1e12,o:null};
+for(const b of boxes){if(b.id==='LID'&&!lidOn)continue;const t=hit(b.mn,b.mx);if(t!==null&&t<best.t)best={t,o:{t:'c',id:b.id==='LID'?'DUCT':b.id}}}
+for(const w of ALL){if(!visW(w))continue;const e=w.r+1.6;for(let i=0;i<w.pts.length-1;i++){const p=w.pts[i],q=w.pts[i+1];const t=hit([0,1,2].map(k=>Math.min(p[k],q[k])-e),[0,1,2].map(k=>Math.max(p[k],q[k])+e));if(t!==null&&t<best.t+3)best={t:Math.min(t,best.t),o:{t:'w',w}}}}
+return best.o}
+/* camera interaction */
+const ptr=new Map();let tap=null,anim=0;
+function pan3(dx,dy){const s=cam.dist/f3;['tx','ty','tz'].forEach((k,i)=>cam[k]+=(-R[i]*dx+U[i]*dy)*s)}
+const setView=v=>document.querySelectorAll('#views [data-v]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===v));
+cv.addEventListener('pointerdown',e=>{try{cv.setPointerCapture(e.pointerId)}catch(_){}ptr.set(e.pointerId,[e.clientX,e.clientY]);anim++;tap=ptr.size===1?{x:e.clientX,y:e.clientY,t:performance.now(),m:false}:null});
+cv.addEventListener('pointermove',e=>{const pv=ptr.get(e.pointerId);if(!pv)return;const dx=e.clientX-pv[0],dy=e.clientY-pv[1];setup3();
+if(ptr.size===1){if(e.buttons&6||e.shiftKey)pan3(dx,dy);else{cam.yaw=clamp(cam.yaw-dx*.008,-1.5,1.5);cam.pitch=clamp(cam.pitch+dy*.008,-1.3,1.4)}if(tap&&Math.hypot(e.clientX-tap.x,e.clientY-tap.y)>7)tap.m=true}
+else if(ptr.size===2){const o=[...ptr].find(([k])=>k!==e.pointerId)[1],d0=Math.hypot(pv[0]-o[0],pv[1]-o[1]),d1=Math.hypot(e.clientX-o[0],e.clientY-o[1]);if(d0>0&&d1>0)cam.dist=clamp(cam.dist*d0/d1,150,3200);pan3(dx/2,dy/2)}
+ptr.set(e.pointerId,[e.clientX,e.clientY]);if(!tap||tap.m)setView('');req3()});
+const end3=e=>{ptr.delete(e.pointerId);if(e.type==='pointerup'&&tap&&!tap.m&&ptr.size===0&&performance.now()-tap.t<500){const r=cv.getBoundingClientRect(),o=pick3(e.clientX-r.left,e.clientY-r.top);toggleSel(o)}if(!ptr.size)tap=null};
+cv.addEventListener('pointerup',end3);cv.addEventListener('pointercancel',end3);cv.addEventListener('contextmenu',e=>e.preventDefault());
+cv.addEventListener('wheel',e=>{e.preventDefault();cam.dist=clamp(cam.dist*Math.exp(e.deltaY*.0012),150,3200);setView('');req3()},{passive:false});
+function go3(tg){const s={...cam},t0=performance.now(),my=++anim;const st=()=>{if(my!==anim)return;let k=Math.min(1,(performance.now()-t0)/480);k=k<.5?2*k*k:1-Math.pow(-2*k+2,2)/2;for(const key in tg)cam[key]=s[key]+(tg[key]-s[key])*k;draw3();if(k<1)requestAnimationFrame(st)};requestAnimationFrame(st)}
+$('views').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+if(b.id==='lidBtn'){lidOn=!lidOn;b.setAttribute('aria-pressed',lidOn);need3=true;req3();return}
+if(b.id==='lblBtn'){lbl3=!lbl3;b.setAttribute('aria-pressed',lbl3);req3();return}
+setView(b.dataset.v);go3(VIEWS[b.dataset.v])});
+function toggleSel(o){if(!o||o.id==='PLATE'||o.id==='RAIL'||o.id==='CU'){setSel(null);return}
+if(sel&&((o.t==='w'&&sel.t==='w'&&sel.w===o.w)||(o.t==='c'&&sel.t==='c'&&sel.id===o.id))){setSel(null);return}setSel(o)}
+
+/* =====================================================================
+   5. 2D wiring drawing (front view, SVG in mm)
+   ===================================================================== */
+const svg=$('svg2'),NS='http://www.w3.org/2000/svg';
+const Y=y=>PH-y;
+let s2='';
+s2+=`<rect x="50" y="${Y(600)}" width="400" height="544" fill="${COL.plate}" stroke="#555" stroke-width=".6"/>`;
+const sorted=boxes.filter(b=>b.id!=='PLATE'&&b.id!=='LID').sort((a,b)=>a.mx[2]-b.mx[2]);
+const poly=p=>p.map(q=>q[0].toFixed(2)+','+Y(q[1]).toFixed(2)).join(' ');
+for(const d of plate.dec)s2+=`<polygon points="${poly(d.p)}" fill="${d.c}"/>`;
+for(const b of sorted){const isW=b.id==='DUCT';s2+=`<rect data-c="${b.id}" x="${b.mn[0]}" y="${Y(b.mx[1])}" width="${(b.mx[0]-b.mn[0]).toFixed(2)}" height="${(b.mx[1]-b.mn[1]).toFixed(2)}" fill="${isW&&b.mx[2]<5?'#d3d7db':b.c}" stroke="rgba(0,0,0,.45)" stroke-width=".25"/>`;
+for(const d of b.dec)if(d.f===4)s2+=`<polygon points="${poly(d.p)}" fill="${d.c}" pointer-events="none"/>`}
+/* wires, back to front */
+const wsort=[...ALL].sort((a,b)=>Math.max(...a.pts.map(p=>p[2]))-Math.max(...b.pts.map(p=>p[2])));
+for(const w of wsort){const pts=poly(w.pts);s2+=`<g class="w" data-w="${w.i}" data-g="${w.g}"><polyline points="${pts}" fill="none" stroke="rgba(10,12,14,.75)" stroke-width="${(2*w.r+.7).toFixed(2)}" stroke-linejoin="round" stroke-linecap="round"/><polyline points="${pts}" fill="none" stroke="${w.col}" stroke-width="${(2*w.r).toFixed(2)}" stroke-linejoin="round" stroke-linecap="round"/>${w.col===K.PE?`<polyline points="${pts}" fill="none" stroke="#e8d22a" stroke-width="${(w.r*.7).toFixed(2)}" stroke-dasharray="3 3" stroke-linejoin="round"/>`:''}</g>`}
+/* terminal numbers & component labels */
+const tx=(x,y,t,sz,o={})=>`<text x="${x}" y="${y}" font-size="${sz}" text-anchor="${o.a||'middle'}" fill="${o.f||'#1b1f24'}" stroke="${o.s||'#fff'}" stroke-width="${o.sw??sz*.28}" font-weight="${o.w||600}" pointer-events="none"${o.r?` transform="rotate(${o.r} ${x} ${y})"`:''}>${t}</text>`;
+[[X0t,5,'X0'],[X1t,8,'X1'],[X2t,7,'X2']].forEach(([fn,n])=>{for(let i=1;i<=n;i++)s2+=tx(fn(i),Y(487)+1.1,i,3.2,{s:'none'})});
+[[X10t,'X10'],[X20t,'X20']].forEach(([fn])=>[1,2,3,9].forEach(i=>s2+=tx(fn(i),Y(230)+1.1,i,3.2,{s:'none'})));
+s2+=tx(113,Y(517)-2,'X0',4.5)+tx(338,Y(517)-2,'X1',4.5)+tx(382,Y(517)-2,'X2',4.5)+tx(319,Y(260)-2,'X10',4.5)+tx(371,Y(260)-2,'X20',4.5);
+s2+=tx(150,Y(487)+2,'Q1',6)+tx(196.5,Y(487)+2,'KM1',6)+tx(256.5,Y(487)+2,'PS1',6)+tx(303,Y(487),'F1 F2',3.4,{r:-90});
+['1','3','13','A1'].forEach((s,i)=>s2+=tx([182,192,202,212][i],Y(529.5)+4.5,s,2.6,{s:'none'}));['2','4','14','A2'].forEach((s,i)=>s2+=tx([182,192,202,212][i],Y(444.5)-2.2,s,2.6,{s:'none'}));
+s2+=tx(141,Y(532)+5,'2',2.8,{s:'none'})+tx(159,Y(532)+5,'4',2.8,{s:'none'})+tx(141,Y(442)-2.6,'1',2.8,{s:'none'})+tx(159,Y(442)-2.6,'3',2.8,{s:'none'});
+['L','N','FG'].forEach((s,i)=>s2+=tx([236,246,262][i],Y(550.2)+15,s,2.6,{f:'#fff',s:'none'}));['+V','+V','−V','−V'].forEach((s,i)=>s2+=tx([240,250,266,276][i],Y(425)-15,s,2.6,{f:'#fff',s:'none'}));
+for(let i=0;i<8;i++)s2+=tx(302+7*i,Y(172)-1,i+1,2.4,{s:'none'});s2+=tx(326,Y(150)+4,'PE 匯流排',3.6);
+s2+=tx(124.75,Y(255)+1.2,'P00',3.4,{f:'#fff',s:'none'})+tx(124.75,Y(227)+1.2,'P01',3.4,{f:'#fff',s:'none'})+tx(124.75,Y(195)+1.2,'P104',3.4,{f:'#fff',s:'none'})+tx(124.75,Y(284)-1,'P100',3,{});
+[152,204].forEach(x0=>{s2+=tx(x0+24.75,Y(284)-1,'X104 / X100',2.8)+tx(x0+24.75,Y(153)+1.2,'X12',3.2,{f:'#fff',s:'none'})+tx(x0+12.5,Y(228)-1,'X10',2.8)+tx(x0+37.5,Y(228)-1,'X11',2.8)+tx(x0+12.5,Y(176)+1,'X103',2.6,{f:'#fff',s:'none'})+tx(x0+24.75,Y(268)-1,'NET',2.6,{f:'#fff',s:'none'})});
+s2+=tx(124.75,Y(106)+7,'PS300',5)+tx(176.75,Y(106)+7,'CTRL-X',5)+tx(228.75,Y(106)+7,'CTRL-Y',5)+tx(348,Y(112)+6,'屏蔽夾（X1 · X2 · Y1 · Y2 · ENC X · ENC Y）',3.4);
+s2+=tx(250,Y(395)+1.2,'水平線槽 40 × 60',3.6,{f:'#33383d',s:'none',w:500})+tx(275,Y(240),'垂直線槽',3.6,{f:'#33383d',s:'none',w:500,r:-90});
+s2+=tx(250,Y(56)+12,'↓ 外部電纜由背板下方出盤',4,{f:'#5d6670',s:'none',w:500});
+/* wire numbers at both ends */
+const endLab=(w,a,b)=>{let i=a,j=a+b;while(j>=0&&j<w.pts.length&&Math.hypot(w.pts[j][0]-w.pts[i][0],w.pts[j][1]-w.pts[i][1])<.5)j+=b;if(j<0||j>=w.pts.length)return'';
+const p=w.pts[i],q=w.pts[j],dx=q[0]-p[0],dy=q[1]-p[1],L=Math.hypot(dx,dy),k=Math.min(7,L*.6);const x=p[0]+dx/L*k,y=Y(p[1]+dy/L*k);return`<g class="wl" data-w="${w.i}" data-g="${w.g}">${tx(x+(Math.abs(dx)<.1?3.2:0),y+(Math.abs(dy)<.1?-2.4:1),w.no.replace(/^\d{3}-/,''),2.6,{f:'#111',a:Math.abs(dx)<.1?'start':'middle'})}</g>`};
+for(const w of ALL){if(w.kind==='cable'){s2+=endLab(w,0,1);continue}s2+=endLab(w,0,1)+endLab(w,w.pts.length-1,-1)}
+svg.innerHTML=s2;
+/* 2D view box & gestures */
+let vb=[28,24,444,620];
+const fit=()=>{const r=svg.getBoundingClientRect();if(!r.width)return;const asp=r.height/r.width;let w=444,h=620;if(h/w>asp)w=h/asp;else h=w*asp;vb=[250-w/2,Y(328)-h/2,w,h];setVB()};
+const setVB=()=>svg.setAttribute('viewBox',vb.map(v=>v.toFixed(2)).join(' '));
+const sc=()=>vb[2]/svg.getBoundingClientRect().width;
+function zoom2(k,px,py){const r=svg.getBoundingClientRect();px??=r.width/2;py??=r.height/2;const s=sc(),X=vb[0]+px*s,YY=vb[1]+py*s;const nw=clamp(vb[2]*k,40,1400),kk=nw/vb[2];vb=[X-(X-vb[0])*kk,YY-(YY-vb[1])*kk,nw,vb[3]*kk];setVB()}
+new ResizeObserver(()=>{const r=svg.getBoundingClientRect();if(!r.width)return;if(!svg.dataset.f){svg.dataset.f=1;fit()}else{vb[3]=vb[2]*r.height/r.width;setVB()}}).observe(svg);
+const p2=new Map();let tap2=null;
+svg.addEventListener('pointerdown',e=>{try{svg.setPointerCapture(e.pointerId)}catch(_){}p2.set(e.pointerId,[e.clientX,e.clientY]);tap2=p2.size===1?{x:e.clientX,y:e.clientY,t:performance.now(),m:false}:null});
+svg.addEventListener('pointermove',e=>{const pv=p2.get(e.pointerId);if(!pv)return;const s=sc();
+if(p2.size===1){vb[0]-=(e.clientX-pv[0])*s;vb[1]-=(e.clientY-pv[1])*s;setVB();if(tap2&&Math.hypot(e.clientX-tap2.x,e.clientY-tap2.y)>7)tap2.m=true}
+else if(p2.size===2){const o=[...p2].find(([k])=>k!==e.pointerId)[1],d0=Math.hypot(pv[0]-o[0],pv[1]-o[1]),d1=Math.hypot(e.clientX-o[0],e.clientY-o[1]),r=svg.getBoundingClientRect();
+vb[0]-=(e.clientX-pv[0])/2*s;vb[1]-=(e.clientY-pv[1])/2*s;if(d0>0&&d1>0)zoom2(d0/d1,(e.clientX+o[0])/2-r.left,(e.clientY+o[1])/2-r.top);else setVB()}
+p2.set(e.pointerId,[e.clientX,e.clientY])});
+const end2=e=>{p2.delete(e.pointerId);if(e.type==='pointerup'&&tap2&&!tap2.m&&!p2.size&&performance.now()-tap2.t<500){svg.style.pointerEvents='';const el=document.elementFromPoint(e.clientX,e.clientY),g=el&&el.closest('[data-w],[data-c]');
+if(!g)toggleSel(null);else if(g.dataset.w!==undefined)toggleSel({t:'w',w:ALL[+g.dataset.w]});else toggleSel({t:'c',id:g.dataset.c})}if(!p2.size)tap2=null};
+svg.addEventListener('pointerup',end2);svg.addEventListener('pointercancel',end2);
+svg.addEventListener('wheel',e=>{e.preventDefault();const r=svg.getBoundingClientRect();zoom2(Math.exp(e.deltaY*.0015),e.clientX-r.left,e.clientY-r.top)},{passive:false});
+$('zin').onclick=()=>zoom2(1/1.5);$('zout').onclick=()=>zoom2(1.5);$('zfit').onclick=fit;
+function upd2D(){svg.classList.toggle('dim',!!sel);
+svg.querySelectorAll('.w,.wl').forEach(g=>{const w=ALL[+g.dataset.w];g.classList.toggle('hide',!visW(w));g.classList.toggle('hl',!!sel&&related(w))});
+svg.querySelectorAll('.csel').forEach(r=>r.classList.remove('csel'));
+const ids=!sel?[]:sel.t==='c'?[sel.id]:[sel.w.ca,sel.w.cb,sel.w.parent&&sel.w.parent.ca,sel.w.parent&&sel.w.parent.cb].filter(Boolean);
+ids.forEach(id=>svg.querySelectorAll(`[data-c="${id}"]`).forEach(r=>r.classList.add('csel')))}
+
+/* =====================================================================
+   6. TABLES & FILTERS
+   ===================================================================== */
+const top=ALL.filter(w=>w.kind!=='kid').sort((a,b)=>a.no.localeCompare(b.no,undefined,{numeric:true}));
+$('wtab').innerHTML=`<thead><tr><th>線號</th><th>迴路</th><th>起點</th><th>終點</th><th>線材</th><th>裁線長</th></tr></thead><tbody>${top.map(w=>`<tr data-w="${w.i}"><td class="n" data-l="線號"><b>${w.no}</b></td><td data-l="迴路">${gname(w.g)}</td><td data-l="起點">${w.from}</td><td data-l="終點">${w.to}${w.kids&&w.kids.length?`<br><span style="color:var(--mute);font-size:12px">${w.kids.map(k=>`${k.no.split('-').pop()} → ${k.to}`).join('；')}</span>`:''}</td><td data-l="線材"><span class="sw" style="display:inline-block;width:18px;height:7px;border-radius:4px;background:${w.col};vertical-align:middle;margin-right:4px"></span>${w.kind==='cable'?w.desc.split('，')[0]:`${w.mm} mm² ${CN[w.col]}`}</td><td class="n" data-l="裁線長">${w.cut} mm${w.kind==='cable'?'（盤內）':''}</td></tr>`).join('')}</tbody>`;
+$('wtab').addEventListener('click',e=>{const tr=e.target.closest('tr[data-w]');if(tr)toggleSel({t:'w',w:ALL[+tr.dataset.w]})});
+function updTable(){document.querySelectorAll('#wtab tr[data-w]').forEach(tr=>tr.classList.toggle('hl',!!sel&&sel.t==='w'&&(+tr.dataset.w===sel.w.i||(sel.w.parent&&+tr.dataset.w===sel.w.parent.i))))}
+{const tot={};ALL.filter(w=>w.kind==='wire').forEach(w=>{const k=`${w.mm} mm² ${CN[w.col]}`;tot[k]=(tot[k]||0)+w.cut});
+$('ttab').innerHTML=`<thead><tr><th>線材</th><th>條數</th><th>合計</th></tr></thead><tbody>${Object.entries(tot).sort().map(([k,v])=>`<tr><td data-l="線材">${k}（H07V-K 或 UL1015 多芯軟線）</td><td class="n" data-l="條數">${ALL.filter(w=>w.kind==='wire'&&`${w.mm} mm² ${CN[w.col]}`===k).length}</td><td class="n" data-l="合計">${(v/1000).toFixed(2)} m</td></tr>`).join('')}</tbody>`;}
+$('atab').innerHTML=`<thead><tr><th>項目</th><th>位置</th><th>數量</th></tr></thead><tbody>${[['插入式跨接片 2 極','X0 1–2（L）、X0 3–4（N）、X2 2–3','3'],['插入式跨接片 4 極','X1 1–4（+24V）、X1 5–8（0V）','2'],['STO bypass 插頭','CTRL-X / CTRL-Y X103','2'],['KM1 線圈突波抑制模組','KM1 A1–A2（LAD4DDL 或二極體）','1'],['管型壓接端子（含雙線用）','所有軟線端；X0:5、X1:8、X2:6、X10 / X20 下端用雙線端子','約 120'],['線號套管','每條線兩端（依線號表）','約 160'],['EMC 屏蔽夾','屏蔽夾條','6']].map(r=>`<tr><td data-l="項目">${r[0]}</td><td data-l="位置">${r[1]}</td><td class="n" data-l="數量">${r[2]}</td></tr>`).join('')}</tbody>`;
+$('chips').innerHTML=Object.entries(GRP).map(([k,[n,c]])=>`<button data-g="${k}" aria-pressed="true"><i style="background:${c}"></i>${n}</button>`).join('');
+$('chips').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const g=b.dataset.g;show[g]=!show[g];b.setAttribute('aria-pressed',show[g]);if(sel&&sel.t==='w'&&!visW(sel.w))setSel(null);else{upd2D();need3=true;req3()}});
+/* tabs */
+function tab(v){document.querySelectorAll('#tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.t===v));document.querySelectorAll('.view').forEach(x=>x.classList.toggle('act',x.id===v));$('flt').style.display=v==='vtab'?'none':'';if(v==='v3d'){resize3();req3()}if(v==='v2d'&&!svg.dataset.f)fit()}
+$('tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(b){history.replaceState(null,'','#'+b.dataset.t);tab(b.dataset.t)}});
+const h0=location.hash.slice(1);tab(['v2d','v3d','vtab'].includes(h0)?h0:'v2d');
+upd2D();
+}
+</script>
+</body>
+</html>
